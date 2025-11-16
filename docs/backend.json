@@ -128,15 +128,7 @@
           "type": "string",
           "description": "Name of the product purchased."
         },
-        "quantity": {
-          "type": "number",
-          "description": "Quantity of the product purchased."
-        },
-        "rate": {
-          "type": "number",
-          "description": "Rate per unit of the product."
-        },
-        "totalAmount": {
+        "amount": {
           "type": "number",
           "description": "Total amount of the purchase."
         }
@@ -146,9 +138,7 @@
         "sellerName",
         "date",
         "product",
-        "quantity",
-        "rate",
-        "totalAmount"
+        "amount"
       ]
     },
     "MaizePurchase": {

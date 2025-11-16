@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useState, useMemo } from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Download, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import Link from 'next/link';
 
 import type { Purchase } from '@/lib/types';
 import { purchaseSchema, type PurchaseFormValues } from './form-schema';
@@ -15,7 +16,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBl
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -58,6 +59,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateFilter } from '@/components/date-filter';
 
 export function OtherPurchasesClient() {
   const { toast } = useToast();
@@ -74,7 +76,6 @@ export function OtherPurchasesClient() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
   const [deletePurchase, setDeletePurchase] = useState<Purchase | null>(null);
-  const [totalAmount, setTotalAmount] = useState(0);
 
   const form = useForm<PurchaseFormValues>({
     resolver: zodResolver(purchaseSchema),
@@ -83,19 +84,9 @@ export function OtherPurchasesClient() {
       sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
-      quantity: '' as any,
-      rate: '' as any,
+      amount: '' as any,
     },
   });
-
-  const watchQuantity = useWatch({ control: form.control, name: 'quantity' });
-  const watchRate = useWatch({ control: form.control, name: 'rate' });
-
-  useEffect(() => {
-    const quantity = parseFloat(watchQuantity as any) || 0;
-    const rate = parseFloat(watchRate as any) || 0;
-    setTotalAmount(quantity * rate);
-  }, [watchQuantity, watchRate]);
 
   const filteredPurchases = useMemo(() => {
     if (!purchases) return [];
@@ -124,7 +115,6 @@ export function OtherPurchasesClient() {
       ...purchase,
       date: format(new Date(purchase.date), 'yyyy-MM-dd'),
     });
-    setTotalAmount(purchase.totalAmount);
     setIsFormOpen(true);
   };
 
@@ -139,13 +129,12 @@ export function OtherPurchasesClient() {
 
   const onSubmit = (values: PurchaseFormValues) => {
     if (!user) return;
-
-    const finalTotalAmount = values.quantity * values.rate;
+    
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'purchases')).id;
     const purchaseData: Purchase = {
       id,
       ...values,
-      totalAmount: finalTotalAmount,
+      amount: values.amount
     };
     
     const docRef = doc(firestore, 'users', user.uid, 'purchases', id);
@@ -171,23 +160,35 @@ export function OtherPurchasesClient() {
       sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
-      quantity: '' as any,
-      rate: '' as any,
+      amount: '' as any,
     });
-    setTotalAmount(0);
     setIsFormOpen(true);
   };
 
   return (
     <>
-      <PageHeader
-        title="Other Purchases"
-        description="Track purchases of materials and other items."
-      >
-        <Button onClick={openForm}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Purchase
-        </Button>
+      <PageHeader>
+        <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" asChild>
+                <Link href="/">
+                    <ArrowLeft />
+                </Link>
+            </Button>
+            <div className="grid gap-1">
+                <h1 className="text-2xl font-headline font-bold md:text-3xl">General Purchases</h1>
+            </div>
+        </div>
+        <div className="flex items-center gap-2">
+            <DateFilter />
+            <Button variant="outline">
+                <Download className="mr-2 h-4 w-4" />
+                Download
+            </Button>
+            <Button onClick={openForm}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Purchase
+            </Button>
+        </div>
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
@@ -209,21 +210,9 @@ export function OtherPurchasesClient() {
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
-              <FormField control={form.control} name="quantity" render={({ field }) => (
-                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" step="1" {...field} /></FormControl><FormMessage /></FormItem>
+              <FormField control={form.control} name="amount" render={({ field }) => (
+                <FormItem><FormLabel>Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
-              <FormField control={form.control} name="rate" render={({ field }) => (
-                <FormItem><FormLabel>Rate (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
-              )}/>
-              <div className="col-span-2">
-                <FormLabel>Total Amount (₹)</FormLabel>
-                <Input
-                  type="text"
-                  readOnly
-                  value={new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalAmount)}
-                  className="mt-2 bg-muted"
-                />
-              </div>
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
@@ -247,19 +236,22 @@ export function OtherPurchasesClient() {
       </AlertDialog>
 
       <Card>
+        <CardHeader>
+            <CardTitle>All General Purchases</CardTitle>
+            <CardDescription>Track all general product and supply purchases for the selected period.</CardDescription>
+        </CardHeader>
         <CardContent>
-          <div className="py-4"><Input placeholder="Search by seller or product..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="max-w-sm" /></div>
+          <div className="pb-4"><Input placeholder="Search by seller or product..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="max-w-sm" /></div>
           <div className="rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Seller</TableHead>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Seller Name</TableHead>
                   <TableHead>Mobile No.</TableHead>
+                  <TableHead>Product</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead className="text-right">Rate</TableHead>
-                  <TableHead className="text-right">Total Amount</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -267,12 +259,11 @@ export function OtherPurchasesClient() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-16" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-28" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
@@ -280,13 +271,12 @@ export function OtherPurchasesClient() {
                 ) : filteredPurchases.length > 0 ? (
                   filteredPurchases.map(purchase => (
                     <TableRow key={purchase.id}>
-                      <TableCell className="font-medium">{purchase.product}</TableCell>
-                      <TableCell>{purchase.sellerName}</TableCell>
+                      <TableCell className="font-mono text-xs">{purchase.id.substring(0,8)}</TableCell>
+                      <TableCell className="font-medium">{purchase.sellerName}</TableCell>
                       <TableCell>{purchase.sellerContact}</TableCell>
+                      <TableCell>{purchase.product}</TableCell>
                       <TableCell>{new Date(purchase.date).toLocaleDateString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{purchase.quantity.toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
-                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
+                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.amount)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -300,7 +290,7 @@ export function OtherPurchasesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={8} className="h-24 text-center">No purchases found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
