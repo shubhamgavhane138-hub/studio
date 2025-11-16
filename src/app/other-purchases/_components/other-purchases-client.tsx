@@ -133,7 +133,10 @@ export function OtherPurchasesClient() {
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'purchases')).id;
     const purchaseData: Purchase = {
       id,
-      ...values,
+      sellerName: values.sellerName,
+      sellerContact: values.sellerContact,
+      date: values.date,
+      product: values.product,
       amount: values.amount
     };
     
