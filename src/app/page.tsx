@@ -27,12 +27,12 @@ import { DollarSign, Scale, Tractor } from 'lucide-react';
 import type { ChartConfig } from '@/components/ui/chart';
 
 const chartData = [
-  { month: 'January', sales: 186, expenses: 80 },
-  { month: 'February', sales: 305, expenses: 200 },
-  { month: 'March', sales: 237, expenses: 120 },
-  { month: 'April', sales: 73, expenses: 190 },
-  { month: 'May', sales: 209, expenses: 130 },
-  { month: 'June', sales: 214, expenses: 140 },
+  { month: 'January', sales: 186000, expenses: 80000 },
+  { month: 'February', sales: 305000, expenses: 200000 },
+  { month: 'March', sales: 237000, expenses: 120000 },
+  { month: 'April', sales: 73000, expenses: 190000 },
+  { month: 'May', sales: 209000, expenses: 130000 },
+  { month: 'June', sales: 214000, expenses: 140000 },
 ];
 
 const chartConfig = {
