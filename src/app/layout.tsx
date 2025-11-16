@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import { FirebaseClientProvider } from '@/firebase';
 import { AppLayoutClient } from './app-layout-client';
 
 const inter = Inter({ subsets: ['latin'] });
@@ -19,9 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.className} font-sans antialiased`}>
-        <FirebaseClientProvider>
-          <AppLayoutClient>{children}</AppLayoutClient>
-        </FirebaseClientProvider>
+        <AppLayoutClient>{children}</AppLayoutClient>
       </body>
     </html>
   );

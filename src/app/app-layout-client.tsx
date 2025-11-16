@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Toaster } from '@/components/ui/toaster';
-import { useUser, useAuth } from '@/firebase';
+import { useUser, useAuth, FirebaseClientProvider } from '@/firebase';
 import { useEffect } from 'react';
 import { Loader2, Bell, Search, LogOut, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -22,8 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
-
-export function AppLayoutClient({ children }: { children: React.ReactNode }) {
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
@@ -113,4 +112,12 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
       <Toaster />
     </SidebarProvider>
   );
+}
+
+export function AppLayoutClient({ children }: { children: React.ReactNode }) {
+  return (
+    <FirebaseClientProvider>
+      <AppLayoutContent>{children}</AppLayoutContent>
+    </FirebaseClientProvider>
+  )
 }
