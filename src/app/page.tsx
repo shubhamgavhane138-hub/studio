@@ -88,7 +88,7 @@ export default function DashboardPage() {
           const expenseDate = new Date(expense.date);
           return expenseDate >= monthStart && expenseDate <= monthEnd;
         })
-        .reduce((acc, expense) => acc + expense.amount, 0) || 0;
+        .reduce((acc, expense) => acc + expense.amount, 0)_or_0;
 
       data.push({ month: monthLabel, sales: monthlySales, expenses: monthlyExpenses });
     }
