@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState, useMemo, useEffect } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -83,6 +83,7 @@ export function SilageSalesClient() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSale, setEditingSale] = useState<SilageSale | null>(null);
   const [deleteSale, setDeleteSale] = useState<SilageSale | null>(null);
+  const [totalAmount, setTotalAmount] = useState(0);
 
   const form = useForm<SilageSaleFormValues>({
     resolver: zodResolver(silageSaleSchema),
@@ -99,6 +100,15 @@ export function SilageSalesClient() {
     },
   });
 
+  const watchWeight = useWatch({ control: form.control, name: 'weight' });
+  const watchRate = useWatch({ control: form.control, name: 'rate' });
+
+  useEffect(() => {
+    const weight = parseFloat(watchWeight as any) || 0;
+    const rate = parseFloat(watchRate as any) || 0;
+    setTotalAmount(weight * rate);
+  }, [watchWeight, watchRate]);
+
   const filteredSales = useMemo(() => {
     if (!sales) return [];
     return sales.filter(sale =>
@@ -112,6 +122,7 @@ export function SilageSalesClient() {
       ...sale,
       date: format(new Date(sale.date), 'yyyy-MM-dd'),
     });
+    setTotalAmount(sale.totalAmount);
     setIsFormOpen(true);
   };
   
@@ -140,12 +151,12 @@ export function SilageSalesClient() {
   const onSubmit = (values: SilageSaleFormValues) => {
     if (!user) return;
     
-    const totalAmount = values.weight * values.rate;
+    const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
     const saleData: SilageSale = {
       id,
       ...values,
-      totalAmount,
+      totalAmount: finalTotalAmount,
     };
     
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
@@ -177,6 +188,7 @@ export function SilageSalesClient() {
       paymentStatus: 'Pending',
       paidAmount: 0,
     });
+    setTotalAmount(0);
     setIsFormOpen(true);
   };
   
@@ -195,7 +207,7 @@ export function SilageSalesClient() {
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingSale ? 'Edit Sale' : 'Add New Sale'}</DialogTitle>
           </DialogHeader>
@@ -222,7 +234,7 @@ export function SilageSalesClient() {
               <FormField control={form.control} name="rate" render={({ field }) => (
                 <FormItem><FormLabel>Rate (per kg)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
-              <FormField control={form.control} name="paymentStatus" render={({ field }) => (
+               <FormField control={form.control} name="paymentStatus" render={({ field }) => (
                 <FormItem><FormLabel>Payment Status</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
@@ -231,8 +243,17 @@ export function SilageSalesClient() {
                 </FormItem>
               )}/>
               <FormField control={form.control} name="paidAmount" render={({ field }) => (
-                <FormItem className="col-span-2"><FormLabel>Paid Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Paid Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
+              <div className="col-span-1">
+                <FormLabel>Total Amount (₹)</FormLabel>
+                <Input
+                  type="text"
+                  readOnly
+                  value={new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalAmount)}
+                  className="mt-2 bg-muted"
+                />
+              </div>
 
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>

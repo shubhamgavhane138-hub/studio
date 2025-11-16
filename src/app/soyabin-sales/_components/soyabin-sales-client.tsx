@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState, useMemo, useEffect } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -82,6 +82,7 @@ export function SoyabinSalesClient() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSale, setEditingSale] = useState<SoyabinSale | null>(null);
   const [deleteSale, setDeleteSale] = useState<SoyabinSale | null>(null);
+  const [totalAmount, setTotalAmount] = useState(0);
 
   const form = useForm<SoyabinSaleFormValues>({
     resolver: zodResolver(soyabinSaleSchema),
@@ -93,6 +94,15 @@ export function SoyabinSalesClient() {
       paymentStatus: 'Pending',
     },
   });
+  
+  const watchQuantity = useWatch({ control: form.control, name: 'quantity' });
+  const watchRate = useWatch({ control: form.control, name: 'rate' });
+
+  useEffect(() => {
+    const quantity = parseFloat(watchQuantity as any) || 0;
+    const rate = parseFloat(watchRate as any) || 0;
+    setTotalAmount(quantity * rate);
+  }, [watchQuantity, watchRate]);
 
   const filteredSales = useMemo(() => {
     if (!sales) return [];
@@ -120,6 +130,7 @@ export function SoyabinSalesClient() {
       ...sale,
       date: format(new Date(sale.date), 'yyyy-MM-dd'),
     });
+    setTotalAmount(sale.totalAmount);
     setIsFormOpen(true);
   };
 
@@ -135,12 +146,12 @@ export function SoyabinSalesClient() {
   const onSubmit = (values: SoyabinSaleFormValues) => {
     if (!user) return;
 
-    const totalAmount = values.quantity * values.rate;
+    const finalTotalAmount = values.quantity * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'soyabinSeedSales')).id;
     const saleData: SoyabinSale = {
       id,
       ...values,
-      totalAmount,
+      totalAmount: finalTotalAmount,
     };
 
     const docRef = doc(firestore, 'users', user.uid, 'soyabinSeedSales', id);
@@ -168,6 +179,7 @@ export function SoyabinSalesClient() {
       rate: 0,
       paymentStatus: 'Pending',
     });
+    setTotalAmount(0);
     setIsFormOpen(true);
   };
   
@@ -212,6 +224,15 @@ export function SoyabinSalesClient() {
                   </Select><FormMessage />
                 </FormItem>
               )}/>
+               <div className="col-span-2">
+                <FormLabel>Total Amount (₹)</FormLabel>
+                <Input
+                  type="text"
+                  readOnly
+                  value={new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalAmount)}
+                  className="mt-2 bg-muted"
+                />
+              </div>
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingSale ? 'Save Changes' : 'Add Sale'}</Button>
