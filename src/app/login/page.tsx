@@ -26,7 +26,6 @@ import {
 import { useAuth, useUser } from '@/firebase';
 import {
   initiateEmailSignIn,
-  initiateEmailSignUp,
 } from '@/firebase/non-blocking-login';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -62,24 +61,15 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-  const handleAuthAction = async (
-    action: 'signIn' | 'signUp',
-    data: LoginFormValues
-  ) => {
+  const handleSignIn = async (data: LoginFormValues) => {
     setIsSubmitting(true);
     setAuthError(null);
     try {
-      if (action === 'signIn') {
-        await initiateEmailSignIn(auth, data.email, data.password);
-      } else {
-        await initiateEmailSignUp(auth, data.email, data.password);
-      }
+      await initiateEmailSignIn(auth, data.email, data.password);
       // The onAuthStateChanged listener in FirebaseProvider will handle the redirect
     } catch (error: any) {
       const errorMessage =
-        error.code === 'auth/email-already-in-use'
-          ? 'This email is already registered. Please sign in.'
-          : error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password'
+        error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password'
           ? 'Invalid email or password.'
           : 'An unexpected error occurred. Please try again.';
       setAuthError(errorMessage);
@@ -106,12 +96,12 @@ export default function LoginPage() {
         <CardHeader>
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>
-            Enter your email below to login to your account or sign up.
+            Enter your email and password to access your account.
           </CardDescription>
         </CardHeader>
         <Form {...form}>
           <form
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={form.handleSubmit(handleSignIn)}
             className="space-y-4"
           >
             <CardContent className="grid gap-4">
@@ -157,9 +147,7 @@ export default function LoginPage() {
             </CardContent>
             <CardFooter className="flex flex-col gap-4">
               <Button
-                onClick={form.handleSubmit((data) =>
-                  handleAuthAction('signIn', data)
-                )}
+                type="submit"
                 className="w-full"
                 disabled={isSubmitting}
               >
@@ -167,19 +155,6 @@ export default function LoginPage() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 )}
                 Sign In
-              </Button>
-              <Button
-                onClick={form.handleSubmit((data) =>
-                  handleAuthAction('signUp', data)
-                )}
-                variant="outline"
-                className="w-full"
-                disabled={isSubmitting}
-              >
-                {isSubmitting && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                Sign Up
               </Button>
             </CardFooter>
           </form>
