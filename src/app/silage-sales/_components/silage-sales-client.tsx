@@ -5,12 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 import type { SilageSale, PaymentStatus } from '@/lib/types';
 import { silageSaleSchema, type SilageSaleFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 
 
 import { PageHeader } from '@/components/page-header';
@@ -114,11 +114,25 @@ export function SilageSalesClient() {
     });
     setIsFormOpen(true);
   };
+  
+  const addActivityLog = (action: string) => {
+    if (!user) return;
+    const logRef = collection(firestore, 'users', user.uid, 'activityLog');
+    const logId = doc(logRef).id;
+    addDocumentNonBlocking(logRef, {
+        id: logId,
+        userId: user.uid,
+        userEmail: user.email,
+        action,
+        timestamp: serverTimestamp()
+    });
+  }
 
   const handleDelete = () => {
     if (!deleteSale || !user) return;
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', deleteSale.id);
     deleteDocumentNonBlocking(docRef);
+    addActivityLog(`Deleted silage sale to "${deleteSale.buyerName}".`);
     toast({ title: 'Sale deleted', description: `Sale to "${deleteSale.buyerName}" has been deleted.` });
     setDeleteSale(null);
   };
@@ -137,6 +151,9 @@ export function SilageSalesClient() {
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
     setDocumentNonBlocking(docRef, saleData, { merge: true });
 
+    const action = editingSale ? `Updated silage sale for "${values.buyerName}".` : `Created a new silage sale for "${values.buyerName}".`;
+    addActivityLog(action);
+    
     toast({ 
       title: editingSale ? 'Sale updated' : 'Sale added', 
       description: `Sale to "${values.buyerName}" has been saved.` 
@@ -163,7 +180,7 @@ export function SilageSalesClient() {
     setIsFormOpen(true);
   };
   
-  const paymentStatusOptions: PaymentStatus[] = ['Pending', 'Cash', 'Online'];
+  const paymentStatusOptions: PaymentStatus[] = ['Pending', 'Paid', 'Partial'];
 
   return (
     <>
@@ -286,7 +303,7 @@ export function SilageSalesClient() {
                       <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.totalAmount)}</TableCell>
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.paidAmount || 0)}</TableCell>
                       <TableCell className="text-center">
-                        <Badge variant={sale.paymentStatus === 'Paid' ? 'default' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
+                        <Badge variant={sale.paymentStatus === 'Paid' ? 'success' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>

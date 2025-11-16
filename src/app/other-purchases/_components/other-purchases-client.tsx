@@ -5,12 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 import type { Purchase } from '@/lib/types';
 import { purchaseSchema, type PurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -93,6 +93,19 @@ export function OtherPurchasesClient() {
       purchase.product.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [purchases, searchTerm]);
+  
+  const addActivityLog = (action: string) => {
+    if (!user) return;
+    const logRef = collection(firestore, 'users', user.uid, 'activityLog');
+    const logId = doc(logRef).id;
+    addDocumentNonBlocking(logRef, {
+        id: logId,
+        userId: user.uid,
+        userEmail: user.email,
+        action,
+        timestamp: serverTimestamp()
+    });
+  }
 
   const handleEdit = (purchase: Purchase) => {
     setEditingPurchase(purchase);
@@ -107,6 +120,7 @@ export function OtherPurchasesClient() {
     if (!deletePurchase || !user) return;
     const docRef = doc(firestore, 'users', user.uid, 'purchases', deletePurchase.id);
     deleteDocumentNonBlocking(docRef);
+    addActivityLog(`Deleted purchase of "${deletePurchase.product}".`);
     toast({ title: 'Purchase deleted', description: `Purchase of "${deletePurchase.product}" has been deleted.` });
     setDeletePurchase(null);
   };
@@ -121,6 +135,9 @@ export function OtherPurchasesClient() {
     
     const docRef = doc(firestore, 'users', user.uid, 'purchases', id);
     setDocumentNonBlocking(docRef, purchaseData, { merge: true });
+    
+    const action = editingPurchase ? `Updated purchase of "${values.product}".` : `Added a new purchase of "${values.product}".`;
+    addActivityLog(action);
 
     toast({
       title: editingPurchase ? 'Purchase updated' : 'Purchase added',

@@ -1,5 +1,40 @@
 {
   "entities": {
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "type": "object",
+      "description": "Represents a log of a user's action within the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the log entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who performed the action."
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "The email of the user for display purposes."
+        },
+        "action": {
+          "type": "string",
+          "description": "A human-readable description of the action performed."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The server timestamp of when the action occurred."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "action",
+        "timestamp"
+      ]
+    },
     "SilageSale": {
       "title": "SilageSale",
       "type": "object",
@@ -276,6 +311,12 @@
     ]
   },
   "firestore": {
+    "/users/{userId}/activityLog/{activityLogId}": {
+      "schema": {
+        "$ref": "#/entities/ActivityLog"
+      },
+      "description": "Stores a log of user activities."
+    },
     "/users/{userId}/silageSales/{silageSaleId}": {
       "schema": {
         "$ref": "#/entities/SilageSale"

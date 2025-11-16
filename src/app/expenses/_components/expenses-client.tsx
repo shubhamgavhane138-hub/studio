@@ -4,12 +4,12 @@ import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 import type { OtherExpense } from '@/lib/types';
 import { expenseSchema, type ExpenseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -89,6 +89,19 @@ export function ExpensesClient() {
       expense.expenseName.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [expenses, searchTerm]);
+  
+  const addActivityLog = (action: string) => {
+    if (!user) return;
+    const logRef = collection(firestore, 'users', user.uid, 'activityLog');
+    const logId = doc(logRef).id;
+    addDocumentNonBlocking(logRef, {
+        id: logId,
+        userId: user.uid,
+        userEmail: user.email,
+        action,
+        timestamp: serverTimestamp()
+    });
+  }
 
   const handleEdit = (expense: OtherExpense) => {
     setEditingExpense(expense);
@@ -104,6 +117,7 @@ export function ExpensesClient() {
     if (!deleteExpense || !user) return;
     const docRef = doc(firestore, 'users', user.uid, 'otherExpenses', deleteExpense.id);
     deleteDocumentNonBlocking(docRef);
+    addActivityLog(`Deleted expense: "${deleteExpense.expenseName}".`);
     toast({ title: 'Expense deleted', description: `Expense "${deleteExpense.expenseName}" has been deleted.` });
     setDeleteExpense(null);
   };
@@ -122,6 +136,9 @@ export function ExpensesClient() {
     const docRef = doc(firestore, 'users', user.uid, 'otherExpenses', id);
     setDocumentNonBlocking(docRef, expenseData, { merge: true });
 
+    const action = editingExpense ? `Updated expense: "${values.expenseName}".` : `Added a new expense: "${values.expenseName}".`;
+    addActivityLog(action);
+    
     toast({
       title: editingExpense ? 'Expense updated' : 'Expense added',
       description: `Expense "${values.expenseName}" has been saved.`

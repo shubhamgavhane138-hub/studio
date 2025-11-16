@@ -5,12 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 import type { MaizePurchase, PaymentStatus } from '@/lib/types';
 import { maizePurchaseSchema, type MaizePurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -101,6 +101,19 @@ export function MaizePurchasesClient() {
       purchase.farmerName.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [purchases, searchTerm]);
+  
+  const addActivityLog = (action: string) => {
+    if (!user) return;
+    const logRef = collection(firestore, 'users', user.uid, 'activityLog');
+    const logId = doc(logRef).id;
+    addDocumentNonBlocking(logRef, {
+        id: logId,
+        userId: user.uid,
+        userEmail: user.email,
+        action,
+        timestamp: serverTimestamp()
+    });
+  }
 
   const handleEdit = (purchase: MaizePurchase) => {
     setEditingPurchase(purchase);
@@ -115,6 +128,7 @@ export function MaizePurchasesClient() {
     if (!deletePurchase || !user) return;
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', deletePurchase.id);
     deleteDocumentNonBlocking(docRef);
+    addActivityLog(`Deleted maize purchase from "${deletePurchase.farmerName}".`);
     toast({ title: 'Purchase deleted', description: `Purchase from "${deletePurchase.farmerName}" has been deleted.` });
     setDeletePurchase(null);
   };
@@ -132,6 +146,9 @@ export function MaizePurchasesClient() {
     
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
     setDocumentNonBlocking(docRef, purchaseData, { merge: true });
+
+    const action = editingPurchase ? `Updated maize purchase from "${values.farmerName}".` : `Added a new maize purchase from "${values.farmerName}".`;
+    addActivityLog(action);
 
     toast({
       title: editingPurchase ? 'Purchase updated' : 'Purchase added',
@@ -156,7 +173,7 @@ export function MaizePurchasesClient() {
     setIsFormOpen(true);
   };
   
-  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending'];
+  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];
 
   return (
     <>
@@ -263,7 +280,7 @@ export function MaizePurchasesClient() {
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
                       <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
                       <TableCell className="text-center">
-                        <Badge variant={purchase.paymentStatus === 'Paid' ? 'default' : purchase.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{purchase.paymentStatus}</Badge>
+                        <Badge variant={purchase.paymentStatus === 'Paid' ? 'success' : purchase.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{purchase.paymentStatus}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>

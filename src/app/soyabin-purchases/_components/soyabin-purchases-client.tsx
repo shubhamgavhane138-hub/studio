@@ -5,12 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
 import type { SoyabinPurchase, PaymentStatus } from '@/lib/types';
 import { soyabinPurchaseSchema, type SoyabinPurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -100,6 +100,19 @@ export function SoyabinPurchasesClient() {
       purchase.sellerName.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [purchases, searchTerm]);
+  
+  const addActivityLog = (action: string) => {
+    if (!user) return;
+    const logRef = collection(firestore, 'users', user.uid, 'activityLog');
+    const logId = doc(logRef).id;
+    addDocumentNonBlocking(logRef, {
+        id: logId,
+        userId: user.uid,
+        userEmail: user.email,
+        action,
+        timestamp: serverTimestamp()
+    });
+  }
 
   const handleEdit = (purchase: SoyabinPurchase) => {
     setEditingPurchase(purchase);
@@ -114,6 +127,7 @@ export function SoyabinPurchasesClient() {
     if (!deletePurchase || !user) return;
     const docRef = doc(firestore, 'users', user.uid, 'soyabinSeedPurchases', deletePurchase.id);
     deleteDocumentNonBlocking(docRef);
+    addActivityLog(`Deleted soyabin purchase from "${deletePurchase.sellerName}".`);
     toast({ title: 'Purchase deleted', description: `Purchase from "${deletePurchase.sellerName}" has been deleted.` });
     setDeletePurchase(null);
   };
@@ -130,6 +144,9 @@ export function SoyabinPurchasesClient() {
     
     const docRef = doc(firestore, 'users', user.uid, 'soyabinSeedPurchases', id);
     setDocumentNonBlocking(docRef, purchaseData, { merge: true });
+    
+    const action = editingPurchase ? `Updated soyabin purchase from "${values.sellerName}".` : `Added new soyabin purchase from "${values.sellerName}".`;
+    addActivityLog(action);
     
     toast({
       title: editingPurchase ? 'Purchase updated' : 'Purchase added',
@@ -153,7 +170,7 @@ export function SoyabinPurchasesClient() {
     setIsFormOpen(true);
   };
   
-  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending'];
+  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];
 
   return (
     <>
@@ -254,7 +271,7 @@ export function SoyabinPurchasesClient() {
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
                       <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
                       <TableCell className="text-center">
-                        <Badge variant={purchase.paymentStatus === 'Paid' ? 'default' : purchase.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{purchase.paymentStatus}</Badge>
+                        <Badge variant={purchase.paymentStatus === 'Paid' ? 'success' : purchase.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{purchase.paymentStatus}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>

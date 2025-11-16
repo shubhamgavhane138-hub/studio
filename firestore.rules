@@ -53,6 +53,17 @@ service cloud.firestore {
       allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
+    
+    /**
+     * @description Rules for the /users/{userId}/activityLog/{activityLogId} document.
+     */
+    match /users/{userId}/activityLog/{activityLogId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
 
     /**
      * @description Rules for the /users/{userId}/silageSales/{silageSaleId} document.

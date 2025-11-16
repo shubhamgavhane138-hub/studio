@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import {
   ChartContainer,
   ChartTooltip,
@@ -16,14 +16,17 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { Sprout, Wheat, Tractor, ArrowUp } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Sprout, Wheat, Tractor, ArrowUp, User, Clock } from 'lucide-react';
 import type { ChartConfig } from '@/components/ui/chart';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import type { SilageSale, OtherExpense, MaizePurchase } from '@/lib/types';
-import { subMonths, format, startOfMonth, endOfMonth, getMonth } from 'date-fns';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import type { SilageSale, OtherExpense, MaizePurchase, ActivityLog } from '@/lib/types';
+import { subMonths, format, startOfMonth, endOfMonth, getMonth, formatDistanceToNow } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+
 
 const silageChartConfig = {
   weight: {
@@ -55,6 +58,9 @@ export default function DashboardPage() {
 
   const expensesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'otherExpenses') : null), [firestore, user]);
   const { data: expenses, isLoading: expensesLoading } = useCollection<OtherExpense>(expensesQuery);
+
+  const activityLogQuery = useMemoFirebase(() => (user ? query(collection(firestore, 'users', user.uid, 'activityLog'), orderBy('timestamp', 'desc'), limit(20)) : null), [firestore, user]);
+  const { data: activityLog, isLoading: activityLogLoading } = useCollection<ActivityLog>(activityLogQuery);
 
   const { totalSales, totalWeightSold, salesChange } = useMemo(() => {
     if (!silageSales) return { totalSales: 0, totalWeightSold: 0, salesChange: 0 };
@@ -166,112 +172,163 @@ export default function DashboardPage() {
     ].filter(d => d.value > 0);
   }, [totalSales, totalMaizePurchase]);
 
-  const isLoading = silageSalesLoading || expensesLoading || maizePurchasesLoading;
+  const isLoading = silageSalesLoading || expensesLoading || maizePurchasesLoading || activityLogLoading;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Dashboard" />
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Silage Sales</CardTitle>
-            <Sprout className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}</div>}
-            {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalWeightSold.toLocaleString('en-IN')} kg</p>}
-            {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
-              <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>{salesChange.toFixed(1)}% from last month</span>
+      <Tabs defaultValue="overview">
+        <TabsList className="grid w-full grid-cols-2 md:w-[400px]">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="activity">Recent Activity</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="mt-6">
+          <div className="flex flex-col gap-6">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Silage Sales</CardTitle>
+                  <Sprout className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}</div>}
+                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalWeightSold.toLocaleString('en-IN')} kg</p>}
+                  {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
+                    <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                      <ArrowUp className="h-4 w-4" />
+                      <span>{salesChange.toFixed(1)}% from last month</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Maize Purchase</CardTitle>
+                  <Wheat className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalMaizePurchase)}</div>}
+                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalMaizeWeight.toLocaleString('en-IN')} kg</p>}
+                   {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
+                    <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                      <ArrowUp className="h-4 w-4" />
+                      <span>{maizeChange.toFixed(1)}% from last month</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+                  <Tractor className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}</div>}
+                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">Sum of all recorded expenses</p>}
+                  {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
+                    <div className="mt-2 flex items-center gap-1 text-xs text-red-600">
+                      <ArrowUp className="h-4 w-4" />
+                      <span>{expensesChange.toFixed(1)}% from last month</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+              <Card className="lg:col-span-4">
+                <CardHeader>
+                  <CardTitle>Silage Sales Overview</CardTitle>
+                  <CardDescription>Weight (Tons) sold per month</CardDescription>
+                </CardHeader>
+                <CardContent className="pl-2">
+                  {isLoading ? (
+                    <div className="h-[300px] w-full flex items-center justify-center">
+                      <Skeleton className="h-full w-full" />
+                    </div>
+                  ) : (
+                    <ChartContainer config={silageChartConfig} className="h-[300px] w-full">
+                      <BarChart data={silageChartData} accessibilityLayer>
+                        <CartesianGrid vertical={false} />
+                        <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
+                        <YAxis tickFormatter={(value) => `${value} T`} />
+                        <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
+                        <Bar dataKey="weight" fill="var(--color-weight)" radius={4} />
+                      </BarChart>
+                    </ChartContainer>
+                  )}
+                </CardContent>
+              </Card>
+              <Card className="lg:col-span-3">
+                <CardHeader>
+                  <CardTitle>Sales vs Purchases</CardTitle>
+                  <CardDescription>Total amount distribution</CardDescription>
+                </CardHeader>
+                <CardContent className="flex items-center justify-center">
+                  {isLoading ? (
+                    <div className="h-[300px] w-full flex items-center justify-center">
+                      <Skeleton className="h-[250px] w-[250px] rounded-full" />
+                    </div>
+                  ) : productChartData.length > 0 ? (
+                   <ChartContainer config={productChartConfig} className="mx-auto aspect-square h-[250px]">
+                      <PieChart>
+                        <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                        <Pie data={productChartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5}>
+                          {productChartData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                          ))}
+                        </Pie>
+                        <ChartLegend content={<ChartLegendContent nameKey="name" />} className="-translate-y-2 flex-wrap gap-2 [&>*]:basis-1/4 [&>*]:justify-center" />
+                      </PieChart>
+                    </ChartContainer>
+                  ) : (
+                    <div className="flex h-[250px] items-center justify-center text-muted-foreground">No data to display.</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+        <TabsContent value="activity" className="mt-6">
+           <Card>
+            <CardHeader>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>A log of the most recent changes made in the application.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex items-start gap-4">
+                      <Skeleton className="h-10 w-10 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-[250px]" />
+                        <Skeleton className="h-4 w-[200px]" />
+                      </div>
+                    </div>
+                  ))
+                ) : activityLog && activityLog.length > 0 ? (
+                  activityLog.map(log => (
+                    <div key={log.id} className="flex items-start gap-4">
+                      <Avatar className="h-10 w-10 border">
+                        <AvatarFallback>{log.userEmail[0]?.toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="grid gap-1">
+                        <p className="text-sm font-medium leading-none">{log.action}</p>
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1"><User className="h-3 w-3" /> {log.userEmail}</span>
+                            <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {formatDistanceToNow(new Date(log.timestamp.seconds * 1000), { addSuffix: true })}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-center text-muted-foreground">No recent activity found.</p>
+                )}
               </div>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Maize Purchase</CardTitle>
-            <Wheat className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalMaizePurchase)}</div>}
-            {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalMaizeWeight.toLocaleString('en-IN')} kg</p>}
-             {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
-              <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>{maizeChange.toFixed(1)}% from last month</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <Tractor className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}</div>}
-            {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">Sum of all recorded expenses</p>}
-            {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
-              <div className="mt-2 flex items-center gap-1 text-xs text-red-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>{expensesChange.toFixed(1)}% from last month</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="lg:col-span-4">
-          <CardHeader>
-            <CardTitle>Silage Sales Overview</CardTitle>
-            <CardDescription>Weight (Tons) sold per month</CardDescription>
-          </CardHeader>
-          <CardContent className="pl-2">
-            {isLoading ? (
-              <div className="h-[300px] w-full flex items-center justify-center">
-                <Skeleton className="h-full w-full" />
-              </div>
-            ) : (
-              <ChartContainer config={silageChartConfig} className="h-[300px] w-full">
-                <BarChart data={silageChartData} accessibilityLayer>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
-                  <YAxis tickFormatter={(value) => `${value} T`} />
-                  <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
-                  <Bar dataKey="weight" fill="var(--color-weight)" radius={4} />
-                  <ChartLegend content={<ChartLegendContent />} />
-                </BarChart>
-              </ChartContainer>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Sales by Product</CardTitle>
-            <CardDescription>Total sales amount distribution</CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-center">
-            {isLoading ? (
-              <div className="h-[300px] w-full flex items-center justify-center">
-                <Skeleton className="h-[250px] w-[250px] rounded-full" />
-              </div>
-            ) : (
-             <ChartContainer config={productChartConfig} className="mx-auto aspect-square h-[250px]">
-                <PieChart>
-                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                  <Pie data={productChartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5}>
-                    {productChartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <ChartLegend content={<ChartLegendContent nameKey="name" />} className="-translate-y-2 flex-wrap gap-2 [&>*]:basis-1/4 [&>*]:justify-center" />
-                </PieChart>
-              </ChartContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

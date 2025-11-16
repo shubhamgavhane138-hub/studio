@@ -60,3 +60,14 @@ export interface SoyabinSale {
   paymentStatus: PaymentStatus;
   totalAmount: number;
 }
+
+export interface ActivityLog {
+  id: string;
+  userId: string;
+  userEmail: string;
+  action: string;
+  timestamp: {
+    seconds: number;
+    nanoseconds: number;
+  };
+}
