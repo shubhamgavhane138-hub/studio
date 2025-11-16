@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc } from 'firebase/firestore';
 
@@ -169,14 +169,14 @@ export function SoyabinSalesClient() {
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingSale ? 'Edit Sale' : 'Add New Sale'}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-2 gap-4">
               <FormField control={form.control} name="buyerName" render={({ field }) => (
-                <FormItem><FormLabel>Buyer Name</FormLabel><FormControl><Input placeholder="e.g., Farmer Rajesh" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem className="col-span-2"><FormLabel>Buyer Name</FormLabel><FormControl><Input placeholder="e.g., Farmer Rajesh" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
@@ -195,7 +195,7 @@ export function SoyabinSalesClient() {
                   </Select><FormMessage />
                 </FormItem>
               )}/>
-              <DialogFooter>
+              <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingSale ? 'Save Changes' : 'Add Sale'}</Button>
               </DialogFooter>
@@ -226,7 +226,7 @@ export function SoyabinSalesClient() {
                 <TableRow>
                   <TableHead>Buyer Name</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead className="text-right">Quantity (Bags)</TableHead>
                   <TableHead className="text-right">Rate (₹)</TableHead>
                   <TableHead className="text-right">Total Amount (₹)</TableHead>
                   <TableHead className="text-center">Status</TableHead>

@@ -3,16 +3,21 @@ export type PaymentStatus = 'Paid' | 'Pending' | 'Partial';
 export interface SilageSale {
   id: string;
   buyerName: string;
+  buyerContact?: string;
+  address?: string;
+  invoiceNo?: string;
   date: string;
   weight: number; // in kgs
   rate: number; // per kg
   paymentStatus: PaymentStatus;
   totalAmount: number;
+  paidAmount?: number;
 }
 
 export interface Purchase {
   id: string;
   sellerName: string;
+  sellerContact?: string;
   date: string;
   product: string;
   amount: number;
@@ -21,6 +26,7 @@ export interface Purchase {
 export interface MaizePurchase {
   id: string;
   farmerName: string;
+  address?: string;
   date: string;
   weight: number; // in kgs
   rate: number; // per kg
@@ -39,8 +45,8 @@ export interface SoyabinPurchase {
   id: string;
   sellerName: string;
   date: string;
-  weight: number; // in kgs
-  rate: number; // per kg
+  weight: number; // in quintals
+  rate: number; // per quintal
   paymentStatus: PaymentStatus;
   totalAmount: number;
 }

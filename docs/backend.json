@@ -1,7 +1,6 @@
 {
   "entities": {
     "SilageSale": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "SilageSale",
       "type": "object",
       "description": "Represents a silage sale transaction.",
@@ -10,18 +9,30 @@
           "type": "string",
           "description": "Unique identifier for the silage sale."
         },
-        "buyerId": {
+        "buyerName": {
           "type": "string",
-          "description": "Reference to the Buyer. (Relationship: Buyer 1:N SilageSale)"
+          "description": "Name of the buyer."
         },
-        "dateOfPurchase": {
+        "buyerContact": {
+          "type": "string",
+          "description": "Contact number of the buyer."
+        },
+        "address": {
+          "type": "string",
+          "description": "Address of the buyer."
+        },
+        "invoiceNo": {
+          "type": "string",
+          "description": "Invoice number for the sale."
+        },
+        "date": {
           "type": "string",
           "description": "Date the silage was purchased.",
-          "format": "date-time"
+          "format": "date"
         },
         "weight": {
           "type": "number",
-          "description": "Weight of the silage sold (in appropriate units)."
+          "description": "Weight of the silage sold (in kgs)."
         },
         "rate": {
           "type": "number",
@@ -30,19 +41,27 @@
         "paymentStatus": {
           "type": "string",
           "description": "Status of the payment for the silage sale."
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "The amount paid by the buyer."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount for the sale."
         }
       },
       "required": [
         "id",
-        "buyerId",
-        "dateOfPurchase",
+        "buyerName",
+        "date",
         "weight",
         "rate",
-        "paymentStatus"
+        "paymentStatus",
+        "totalAmount"
       ]
     },
     "Purchase": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Purchase",
       "type": "object",
       "description": "Represents a purchase of materials.",
@@ -51,14 +70,18 @@
           "type": "string",
           "description": "Unique identifier for the purchase."
         },
-        "sellerId": {
+        "sellerName": {
           "type": "string",
-          "description": "Reference to the Seller. (Relationship: Seller 1:N Purchase)"
+          "description": "Name of the seller."
         },
-        "purchaseDate": {
+        "sellerContact": {
+          "type": "string",
+          "description": "Contact number of the seller."
+        },
+        "date": {
           "type": "string",
           "description": "Date of the purchase.",
-          "format": "date-time"
+          "format": "date"
         },
         "product": {
           "type": "string",
@@ -66,19 +89,18 @@
         },
         "amount": {
           "type": "number",
-          "description": "Amount of the product purchased."
+          "description": "Amount of the purchase."
         }
       },
       "required": [
         "id",
-        "sellerId",
-        "purchaseDate",
+        "sellerName",
+        "date",
         "product",
         "amount"
       ]
     },
     "MaizePurchase": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "MaizePurchase",
       "type": "object",
       "description": "Represents a maize purchase from a farmer.",
@@ -87,18 +109,22 @@
           "type": "string",
           "description": "Unique identifier for the maize purchase."
         },
-        "farmerId": {
+        "farmerName": {
           "type": "string",
-          "description": "Reference to the Farmer. (Relationship: Farmer 1:N MaizePurchase)"
+          "description": "Name of the farmer."
         },
-        "dateOfPurchase": {
+        "address": {
+          "type": "string",
+          "description": "Address of the farmer."
+        },
+        "date": {
           "type": "string",
           "description": "Date the maize was purchased.",
-          "format": "date-time"
+          "format": "date"
         },
         "weight": {
           "type": "number",
-          "description": "Weight of the maize purchased (in appropriate units)."
+          "description": "Weight of the maize purchased (in kgs)."
         },
         "rate": {
           "type": "number",
@@ -107,19 +133,23 @@
         "paymentStatus": {
           "type": "string",
           "description": "Status of the payment for the maize purchase."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount for the purchase."
         }
       },
       "required": [
         "id",
-        "farmerId",
-        "dateOfPurchase",
+        "farmerName",
+        "date",
         "weight",
         "rate",
-        "paymentStatus"
+        "paymentStatus",
+        "totalAmount"
       ]
     },
     "OtherExpense": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "OtherExpense",
       "type": "object",
       "description": "Represents an other expense related to farming operations.",
@@ -135,7 +165,7 @@
         "date": {
           "type": "string",
           "description": "Date the expense was incurred.",
-          "format": "date-time"
+          "format": "date"
         },
         "amount": {
           "type": "number",
@@ -150,7 +180,6 @@
       ]
     },
     "SoyabinSeedPurchase": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "SoyabinSeedPurchase",
       "type": "object",
       "description": "Represents a purchase of soyabin seeds.",
@@ -159,18 +188,18 @@
           "type": "string",
           "description": "Unique identifier for the soyabin seed purchase."
         },
-        "sellerId": {
+        "sellerName": {
           "type": "string",
-          "description": "Reference to the Seller. (Relationship: Seller 1:N SoyabinSeedPurchase)"
+          "description": "Name of the seller."
         },
-        "purchaseDate": {
+        "date": {
           "type": "string",
           "description": "Date of the soyabin seed purchase.",
-          "format": "date-time"
+          "format": "date"
         },
         "weight": {
           "type": "number",
-          "description": "Weight of the soyabin seeds purchased (in appropriate units)."
+          "description": "Weight of the soyabin seeds purchased (in quintals)."
         },
         "rate": {
           "type": "number",
@@ -179,19 +208,23 @@
         "paymentStatus": {
           "type": "string",
           "description": "Status of the payment for the soyabin seed purchase."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount for the purchase."
         }
       },
       "required": [
         "id",
-        "sellerId",
-        "purchaseDate",
+        "sellerName",
+        "date",
         "weight",
         "rate",
-        "paymentStatus"
+        "paymentStatus",
+        "totalAmount"
       ]
     },
     "SoyabinSeedSale": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "SoyabinSeedSale",
       "type": "object",
       "description": "Represents a sale of soyabin seeds.",
@@ -200,18 +233,18 @@
           "type": "string",
           "description": "Unique identifier for the soyabin seed sale."
         },
-        "buyerId": {
+        "buyerName": {
           "type": "string",
-          "description": "Reference to the Buyer. (Relationship: Buyer 1:N SoyabinSeedSale)"
+          "description": "Name of the buyer."
         },
-        "salesDate": {
+        "date": {
           "type": "string",
           "description": "Date of the soyabin seed sale.",
-          "format": "date-time"
+          "format": "date"
         },
         "quantity": {
           "type": "number",
-          "description": "Quantity of soyabin seeds sold (in appropriate units)."
+          "description": "Quantity of soyabin seeds sold (in bags)."
         },
         "rate": {
           "type": "number",
@@ -220,238 +253,64 @@
         "paymentStatus": {
           "type": "string",
           "description": "Status of the payment for the soyabin seed sale."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount of the sale."
         }
       },
       "required": [
         "id",
-        "buyerId",
-        "salesDate",
+        "buyerName",
+        "date",
         "quantity",
         "rate",
-        "paymentStatus"
-      ]
-    },
-    "Buyer": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Buyer",
-      "type": "object",
-      "description": "Represents a buyer.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the buyer."
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the buyer."
-        },
-        "contactInformation": {
-          "type": "string",
-          "description": "Contact information of the buyer."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "contactInformation"
-      ]
-    },
-    "Seller": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Seller",
-      "type": "object",
-      "description": "Represents a seller.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the seller."
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the seller."
-        },
-        "contactInformation": {
-          "type": "string",
-          "description": "Contact information of the seller."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "contactInformation"
-      ]
-    },
-    "Farmer": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Farmer",
-      "type": "object",
-      "description": "Represents a farmer.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the farmer."
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the farmer."
-        },
-        "contactInformation": {
-          "type": "string",
-          "description": "Contact information of the farmer."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "contactInformation"
+        "paymentStatus",
+        "totalAmount"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "user",
-          "schema": {
-            "$ref": "#/backend/entities/user"
-          },
-          "description": "Base path for all user-related data.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
-          ]
-        }
+    "/users/{userId}/silageSales/{silageSaleId}": {
+      "schema": {
+        "$ref": "#/entities/SilageSale"
       },
-      {
-        "path": "/users/{userId}/silageSales/{silageSaleId}",
-        "definition": {
-          "entityName": "SilageSale",
-          "schema": {
-            "$ref": "#/backend/entities/SilageSale"
-          },
-          "description": "Stores silage sale transactions associated with a specific user. Includes denormalized buyer information for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "silageSaleId",
-              "description": "The unique identifier of the silage sale."
-            }
-          ]
-        }
+      "description": "Stores silage sale transactions for a user."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": {
+        "$ref": "#/entities/Purchase"
       },
-      {
-        "path": "/users/{userId}/purchases/{purchaseId}",
-        "definition": {
-          "entityName": "Purchase",
-          "schema": {
-            "$ref": "#/backend/entities/Purchase"
-          },
-          "description": "Stores purchase transactions associated with a specific user. Includes denormalized seller information for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "purchaseId",
-              "description": "The unique identifier of the purchase."
-            }
-          ]
-        }
+      "description": "Stores general purchase transactions for a user."
+    },
+    "/users/{userId}/maizePurchases/{maizePurchaseId}": {
+      "schema": {
+        "$ref": "#/entities/MaizePurchase"
       },
-      {
-        "path": "/users/{userId}/maizePurchases/{maizePurchaseId}",
-        "definition": {
-          "entityName": "MaizePurchase",
-          "schema": {
-            "$ref": "#/backend/entities/MaizePurchase"
-          },
-          "description": "Stores maize purchase transactions associated with a specific user. Includes denormalized farmer information for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "maizePurchaseId",
-              "description": "The unique identifier of the maize purchase."
-            }
-          ]
-        }
+      "description": "Stores maize purchase transactions for a user."
+    },
+    "/users/{userId}/otherExpenses/{otherExpenseId}": {
+      "schema": {
+        "$ref": "#/entities/OtherExpense"
       },
-      {
-        "path": "/users/{userId}/otherExpenses/{otherExpenseId}",
-        "definition": {
-          "entityName": "OtherExpense",
-          "schema": {
-            "$ref": "#/backend/entities/OtherExpense"
-          },
-          "description": "Stores other expense records associated with a specific user.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "otherExpenseId",
-              "description": "The unique identifier of the other expense."
-            }
-          ]
-        }
+      "description": "Stores other expense records for a user."
+    },
+    "/users/{userId}/soyabinSeedPurchases/{soyabinSeedPurchaseId}": {
+      "schema": {
+        "$ref": "#/entities/SoyabinSeedPurchase"
       },
-      {
-        "path": "/users/{userId}/soyabinSeedPurchases/{soyabinSeedPurchaseId}",
-        "definition": {
-          "entityName": "SoyabinSeedPurchase",
-          "schema": {
-            "$ref": "#/backend/entities/SoyabinSeedPurchase"
-          },
-          "description": "Stores soyabin seed purchase transactions associated with a specific user. Includes denormalized seller information for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "soyabinSeedPurchaseId",
-              "description": "The unique identifier of the soyabin seed purchase."
-            }
-          ]
-        }
+      "description": "Stores soyabin seed purchase transactions for a user."
+    },
+    "/users/{userId}/soyabinSeedSales/{soyabinSeedSaleId}": {
+      "schema": {
+        "$ref": "#/entities/SoyabinSeedSale"
       },
-      {
-        "path": "/users/{userId}/soyabinSeedSales/{soyabinSeedSaleId}",
-        "definition": {
-          "entityName": "SoyabinSeedSale",
-          "schema": {
-            "$ref": "#/backend/entities/SoyabinSeedSale"
-          },
-          "description": "Stores soyabin seed sale transactions associated with a specific user. Includes denormalized buyer information for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "soyabinSeedSaleId",
-              "description": "The unique identifier of the soyabin seed sale."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters).  Each top-level collection is designed to have a homogeneous security posture.\n\n**Authorization Independence:** To avoid hierarchical authorization dependencies (no `get()` calls in security rules), relationships such as 'User owns SilageSales' are enforced through path-based ownership (`/users/{userId}/silageSales/{silageSaleId}`). Data about related entities (like Buyer information) is denormalized into the `silageSales` documents to avoid the need for `get()` calls to the `buyers` collection.\n\n**QAPs (Rules Are Not Filters):** The structure supports secure `list` operations by segregating data based on ownership (using the `/users/{userId}` structure). This allows for security rules that efficiently filter data based on the authenticated user's ID without needing to iterate through documents.\n\n*   **/users/{userId}/**: All data is stored under the user's document to ensure only the authenticated user can access it. This includes all the user's related data (silage sales, purchases, expenses, and seed transactions).\n\n*   **Entities**: All entities like `SilageSale`, `Purchase`, `MaizePurchase`, `OtherExpense`, `SoyabinSeedPurchase`, and `SoyabinSeedSale` are stored as subcollections under the corresponding user document. This enforces clear ownership and simplifies security rules.\n\nThis design promotes clear, robust, and easily maintainable security rules while enabling efficient data access and management."
+      "description": "Stores soyabin seed sale transactions for a user."
+    }
   }
 }

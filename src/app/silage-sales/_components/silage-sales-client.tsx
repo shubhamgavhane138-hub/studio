@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc } from 'firebase/firestore';
 
@@ -88,10 +88,14 @@ export function SilageSalesClient() {
     resolver: zodResolver(silageSaleSchema),
     defaultValues: {
       buyerName: '',
+      buyerContact: '',
+      address: '',
+      invoiceNo: '',
       date: new Date().toISOString().split('T')[0],
       weight: 0,
       rate: 0,
       paymentStatus: 'Pending',
+      paidAmount: 0,
     },
   });
 
@@ -147,10 +151,14 @@ export function SilageSalesClient() {
     setEditingSale(null);
     form.reset({
       buyerName: '',
+      buyerContact: '',
+      address: '',
+      invoiceNo: '',
       date: new Date().toISOString().split('T')[0],
       weight: 0,
       rate: 0,
       paymentStatus: 'Pending',
+      paidAmount: 0,
     });
     setIsFormOpen(true);
   };
@@ -170,19 +178,28 @@ export function SilageSalesClient() {
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingSale ? 'Edit Sale' : 'Add New Sale'}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-2 gap-4">
               <FormField control={form.control} name="buyerName" render={({ field }) => (
-                <FormItem><FormLabel>Buyer Name</FormLabel><FormControl><Input placeholder="e.g., Gopal Dairy" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem className="col-span-2"><FormLabel>Buyer Name</FormLabel><FormControl><Input placeholder="e.g., Gopal Dairy" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="buyerContact" render={({ field }) => (
+                <FormItem><FormLabel>Mobile No.</FormLabel><FormControl><Input placeholder="e.g., 9876543210" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="invoiceNo" render={({ field }) => (
+                <FormItem><FormLabel>Invoice No.</FormLabel><FormControl><Input placeholder="e.g., INV-001" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="address" render={({ field }) => (
+                <FormItem className="col-span-2"><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., 123 Main St" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
-              <FormField control={form.control} name="weight" render={({ field }) => (
+               <FormField control={form.control} name="weight" render={({ field }) => (
                 <FormItem><FormLabel>Weight (kg)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="rate" render={({ field }) => (
@@ -196,7 +213,11 @@ export function SilageSalesClient() {
                   </Select><FormMessage />
                 </FormItem>
               )}/>
-              <DialogFooter>
+              <FormField control={form.control} name="paidAmount" render={({ field }) => (
+                <FormItem className="col-span-2"><FormLabel>Paid Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+
+              <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingSale ? 'Save Changes' : 'Add Sale'}</Button>
               </DialogFooter>
@@ -225,11 +246,14 @@ export function SilageSalesClient() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Invoice No.</TableHead>
                   <TableHead>Buyer Name</TableHead>
+                  <TableHead>Mobile No.</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Weight (kg)</TableHead>
                   <TableHead className="text-right">Rate (₹)</TableHead>
-                  <TableHead className="text-right">Total Amount (₹)</TableHead>
+                  <TableHead className="text-right">Total (₹)</TableHead>
+                  <TableHead className="text-right">Paid (₹)</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
@@ -238,10 +262,13 @@ export function SilageSalesClient() {
                 {isLoading ? (
                    Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-center"><Skeleton className="h-6 w-16 mx-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
@@ -250,11 +277,14 @@ export function SilageSalesClient() {
                 ) : filteredSales.length > 0 ? (
                   filteredSales.map(sale => (
                     <TableRow key={sale.id}>
+                      <TableCell>{sale.invoiceNo}</TableCell>
                       <TableCell className="font-medium">{sale.buyerName}</TableCell>
+                      <TableCell>{sale.buyerContact}</TableCell>
                       <TableCell>{sale.date}</TableCell>
                       <TableCell className="text-right">{sale.weight.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">{sale.rate.toFixed(2)}</TableCell>
                       <TableCell className="text-right font-semibold">{sale.totalAmount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{sale.paidAmount?.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={sale.paymentStatus === 'Paid' ? 'default' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
                       </TableCell>
@@ -271,7 +301,7 @@ export function SilageSalesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No silage sales found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="h-24 text-center">No silage sales found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

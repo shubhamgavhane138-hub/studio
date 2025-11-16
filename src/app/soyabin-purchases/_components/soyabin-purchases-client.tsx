@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc } from 'firebase/firestore';
 
@@ -168,23 +168,23 @@ export function SoyabinPurchasesClient() {
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingPurchase ? 'Edit Purchase' : 'Add New Purchase'}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-2 gap-4">
               <FormField control={form.control} name="sellerName" render={({ field }) => (
-                <FormItem><FormLabel>Seller Name</FormLabel><FormControl><Input placeholder="e.g., National Seeds Corp" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem className="col-span-2"><FormLabel>Seller Name</FormLabel><FormControl><Input placeholder="e.g., National Seeds Corp" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="weight" render={({ field }) => (
-                <FormItem><FormLabel>Weight (kg)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Weight (Quintal)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="rate" render={({ field }) => (
-                <FormItem><FormLabel>Rate (per kg)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Rate (per Quintal)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="paymentStatus" render={({ field }) => (
                 <FormItem><FormLabel>Payment Status</FormLabel>
@@ -194,7 +194,7 @@ export function SoyabinPurchasesClient() {
                   </Select><FormMessage />
                 </FormItem>
               )}/>
-              <DialogFooter>
+              <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
               </DialogFooter>
@@ -225,7 +225,7 @@ export function SoyabinPurchasesClient() {
                 <TableRow>
                   <TableHead>Seller Name</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Weight (kg)</TableHead>
+                  <TableHead className="text-right">Weight (Quintal)</TableHead>
                   <TableHead className="text-right">Rate (₹)</TableHead>
                   <TableHead className="text-right">Total Amount (₹)</TableHead>
                   <TableHead className="text-center">Status</TableHead>

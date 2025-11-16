@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc } from 'firebase/firestore';
 
@@ -79,6 +79,7 @@ export function OtherPurchasesClient() {
     resolver: zodResolver(purchaseSchema),
     defaultValues: {
       sellerName: '',
+      sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
       amount: 0,
@@ -135,6 +136,7 @@ export function OtherPurchasesClient() {
     setEditingPurchase(null);
     form.reset({
       sellerName: '',
+      sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
       amount: 0,
@@ -155,17 +157,20 @@ export function OtherPurchasesClient() {
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingPurchase ? 'Edit Purchase' : 'Add New Purchase'}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-2 gap-4">
               <FormField control={form.control} name="sellerName" render={({ field }) => (
                 <FormItem><FormLabel>Seller Name</FormLabel><FormControl><Input placeholder="e.g., Tractor World" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
+               <FormField control={form.control} name="sellerContact" render={({ field }) => (
+                <FormItem><FormLabel>Mobile No.</FormLabel><FormControl><Input placeholder="e.g., 9876543210" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
               <FormField control={form.control} name="product" render={({ field }) => (
-                <FormItem><FormLabel>Product/Material</FormLabel><FormControl><Input placeholder="e.g., Tractor Parts" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem className="col-span-2"><FormLabel>Product/Material</FormLabel><FormControl><Input placeholder="e.g., Tractor Parts" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
@@ -173,7 +178,7 @@ export function OtherPurchasesClient() {
               <FormField control={form.control} name="amount" render={({ field }) => (
                 <FormItem><FormLabel>Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
-              <DialogFooter>
+              <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
               </DialogFooter>
@@ -204,6 +209,7 @@ export function OtherPurchasesClient() {
                 <TableRow>
                   <TableHead>Product</TableHead>
                   <TableHead>Seller</TableHead>
+                  <TableHead>Mobile No.</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Amount (₹)</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
@@ -215,6 +221,7 @@ export function OtherPurchasesClient() {
                     <TableRow key={i}>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
@@ -225,6 +232,7 @@ export function OtherPurchasesClient() {
                     <TableRow key={purchase.id}>
                       <TableCell className="font-medium">{purchase.product}</TableCell>
                       <TableCell>{purchase.sellerName}</TableCell>
+                      <TableCell>{purchase.sellerContact}</TableCell>
                       <TableCell>{purchase.date}</TableCell>
                       <TableCell className="text-right">{purchase.amount.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">
@@ -240,7 +248,7 @@ export function OtherPurchasesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={5} className="h-24 text-center">No purchases found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={6} className="h-24 text-center">No purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

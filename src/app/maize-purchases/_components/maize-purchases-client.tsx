@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc } from 'firebase/firestore';
 
@@ -87,6 +87,7 @@ export function MaizePurchasesClient() {
     resolver: zodResolver(maizePurchaseSchema),
     defaultValues: {
       farmerName: '',
+      address: '',
       date: new Date().toISOString().split('T')[0],
       weight: 0,
       rate: 0,
@@ -146,6 +147,7 @@ export function MaizePurchasesClient() {
     setEditingPurchase(null);
     form.reset({
       farmerName: '',
+      address: '',
       date: new Date().toISOString().split('T')[0],
       weight: 0,
       rate: 0,
@@ -169,14 +171,17 @@ export function MaizePurchasesClient() {
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingPurchase ? 'Edit Purchase' : 'Add New Purchase'}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-2 gap-4">
               <FormField control={form.control} name="farmerName" render={({ field }) => (
-                <FormItem><FormLabel>Farmer Name</FormLabel><FormControl><Input placeholder="e.g., Ramesh Patel" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem className="col-span-2"><FormLabel>Farmer Name</FormLabel><FormControl><Input placeholder="e.g., Ramesh Patel" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="address" render={({ field }) => (
+                <FormItem className="col-span-2"><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., Village, District" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
@@ -195,7 +200,7 @@ export function MaizePurchasesClient() {
                   </Select><FormMessage />
                 </FormItem>
               )}/>
-              <DialogFooter>
+              <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
                 <Button type="submit">{editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
               </DialogFooter>
@@ -225,6 +230,7 @@ export function MaizePurchasesClient() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Farmer Name</TableHead>
+                  <TableHead>Address</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Weight (kg)</TableHead>
                   <TableHead className="text-right">Rate (₹)</TableHead>
@@ -238,6 +244,7 @@ export function MaizePurchasesClient() {
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
@@ -250,6 +257,7 @@ export function MaizePurchasesClient() {
                   filteredPurchases.map(purchase => (
                     <TableRow key={purchase.id}>
                       <TableCell className="font-medium">{purchase.farmerName}</TableCell>
+                      <TableCell>{purchase.address}</TableCell>
                       <TableCell>{purchase.date}</TableCell>
                       <TableCell className="text-right">{purchase.weight.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">{purchase.rate.toFixed(2)}</TableCell>
@@ -270,7 +278,7 @@ export function MaizePurchasesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No maize purchases found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="h-24 text-center">No maize purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
