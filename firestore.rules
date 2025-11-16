@@ -1,0 +1,147 @@
+/**
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for all data.
+ *
+ * Data Structure:
+ * All data is nested under /users/{userId}, ensuring that only the authenticated user can access their own data.
+ * Each user has subcollections for various entities like silageSales, purchases, maizePurchases, etc.
+ *
+ * Key Security Decisions:
+ * - Users can only access data under their own user ID.
+ * - Listing other users' data is disallowed.
+ * - All write operations require authentication.
+ *
+ * Denormalization for Authorization:
+ * Relationships (e.g., User owns SilageSale) are enforced through path-based ownership (/users/{userId}/silageSales/{silageSaleId}).
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Checks if the request is made by a signed-in user.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the request is made by the owner of the resource.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the request is made by the existing owner of the resource.
+     */
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Rules for the /users/{userId} document.
+     * @path /users/{userId}
+     * @allow (create) User with ID 'user123' creates their own user document.
+     * @deny (create) User with ID 'user123' attempts to create a document for 'user456'.
+     * @principle Enforces user-ownership; only the authenticated user can create their document.
+     */
+    match /users/{userId} {
+      allow get: if false;
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/silageSales/{silageSaleId} document.
+     * @path /users/{userId}/silageSales/{silageSaleId}
+     * @allow (create) User with ID 'user123' creates a new silageSale under their user ID.
+     * @deny (create) User with ID 'user123' attempts to create a silageSale under 'user456'.
+     * @principle Enforces document ownership for writes; only the owner can create, update, or delete.
+     */
+    match /users/{userId}/silageSales/{silageSaleId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/purchases/{purchaseId} document.
+     * @path /users/{userId}/purchases/{purchaseId}
+     * @allow (create) User with ID 'user123' creates a new purchase under their user ID.
+     * @deny (create) User with ID 'user123' attempts to create a purchase under 'user456'.
+     * @principle Enforces document ownership for writes; only the owner can create, update, or delete.
+     */
+    match /users/{userId}/purchases/{purchaseId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/maizePurchases/{maizePurchaseId} document.
+     * @path /users/{userId}/maizePurchases/{maizePurchaseId}
+     * @allow (create) User with ID 'user123' creates a new maizePurchase under their user ID.
+     * @deny (create) User with ID 'user123' attempts to create a maizePurchase under 'user456'.
+     * @principle Enforces document ownership for writes; only the owner can create, update, or delete.
+     */
+    match /users/{userId}/maizePurchases/{maizePurchaseId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/otherExpenses/{otherExpenseId} document.
+     * @path /users/{userId}/otherExpenses/{otherExpenseId}
+     * @allow (create) User with ID 'user123' creates a new otherExpense under their user ID.
+     * @deny (create) User with ID 'user123' attempts to create a otherExpense under 'user456'.
+     * @principle Enforces document ownership for writes; only the owner can create, update, or delete.
+     */
+    match /users/{userId}/otherExpenses/{otherExpenseId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/soyabinSeedPurchases/{soyabinSeedPurchaseId} document.
+     * @path /users/{userId}/soyabinSeedPurchases/{soyabinSeedPurchaseId}
+     * @allow (create) User with ID 'user123' creates a new soyabinSeedPurchase under their user ID.
+     * @deny (create) User with ID 'user123' attempts to create a soyabinSeedPurchase under 'user456'.
+     * @principle Enforces document ownership for writes; only the owner can create, update, or delete.
+     */
+    match /users/{userId}/soyabinSeedPurchases/{soyabinSeedPurchaseId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/soyabinSeedSales/{soyabinSeedSaleId} document.
+     * @path /users/{userId}/soyabinSeedSales/{soyabinSeedSaleId}
+     * @allow (create) User with ID 'user123' creates a new soyabinSeedSale under their user ID.
+     * @deny (create) User with ID 'user123' attempts to create a soyabinSeedSale under 'user456'.
+     * @principle Enforces document ownership for writes; only the owner can create, update, or delete.
+     */
+    match /users/{userId}/soyabinSeedSales/{soyabinSeedSaleId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
