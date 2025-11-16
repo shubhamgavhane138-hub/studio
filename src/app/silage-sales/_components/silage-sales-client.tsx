@@ -5,7 +5,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle, Download, FileText, Loader2, UploadCloud } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 import type { SilageSale, PaymentStatus } from '@/lib/types';
@@ -156,21 +156,22 @@ export function SilageSalesClient() {
     setDeleteSale(null);
   };
   
-  const handleFileUpload = async (file: File, docId: string): Promise<void> => {
+  const handleFileUpload = (file: File, docId: string) => {
       if (!user) return;
       const storageRef = ref(storage, `users/${user.uid}/invoices/${docId}_${file.name}`);
+      const docRef = doc(firestore, 'users', user.uid, 'silageSales', docId);
+
+      toast({ title: 'Uploading PDF...', description: 'Your invoice is being uploaded in the background.' });
       
-      try {
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadUrl = await getDownloadURL(snapshot.ref);
-        const docRef = doc(firestore, 'users', user.uid, 'silageSales', docId);
-        await updateDoc(docRef, { invoicePdfUrl: downloadUrl });
-        toast({ title: 'Upload successful', description: 'Invoice PDF has been linked.' });
-      } catch (error) {
-        console.error("File upload error:", error);
-        toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
-        throw error; // Re-throw to be caught by onSubmit
-      }
+      uploadBytes(storageRef, file).then(snapshot => {
+        getDownloadURL(snapshot.ref).then(downloadUrl => {
+            updateDocumentNonBlocking(docRef, { invoicePdfUrl: downloadUrl });
+            toast({ title: 'Upload successful!', description: 'Invoice PDF has been linked.' });
+        });
+      }).catch(error => {
+          console.error("File upload error:", error);
+          toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
+      });
   };
 
   const onSubmit = async (values: SilageSaleFormValues) => {
@@ -194,7 +195,6 @@ export function SilageSalesClient() {
       totalAmount: finalTotalAmount,
     };
     
-    // Preserve existing PDF URL if not uploading a new one
     if (editingSale?.invoicePdfUrl && (!values.invoicePdfFile || values.invoicePdfFile.length === 0)) {
         saleData.invoicePdfUrl = editingSale.invoicePdfUrl;
     }
@@ -202,6 +202,10 @@ export function SilageSalesClient() {
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
     setDocumentNonBlocking(docRef, saleData, { merge: true });
 
+    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
+        handleFileUpload(values.invoicePdfFile[0], id);
+    }
+    
     const action = editingSale ? `Updated silage sale for "${values.buyerName}".` : `Created a new silage sale for "${values.buyerName}".`;
     addActivityLog(action);
     
@@ -209,15 +213,6 @@ export function SilageSalesClient() {
       title: editingSale ? 'Sale updated' : 'Sale added', 
       description: `Sale to "${values.buyerName}" has been saved.` 
     });
-
-    // Handle file upload in the background
-    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
-        try {
-            await handleFileUpload(values.invoicePdfFile[0], id);
-        } catch (e) {
-            // Error is already toasted in handleFileUpload
-        }
-    }
 
     setIsSubmitting(false);
     form.reset();

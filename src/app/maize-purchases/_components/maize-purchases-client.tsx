@@ -5,14 +5,14 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle, Download, ArrowLeft, Loader2, FileText, UploadCloud } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Link from 'next/link';
 
 import type { MaizePurchase, PaymentStatus } from '@/lib/types';
 import { maizePurchaseSchema, type MaizePurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking, useStorage } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking, useStorage, updateDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -145,20 +145,22 @@ export function MaizePurchasesClient() {
     setIsFormOpen(true);
   };
   
-   const handleFileUpload = async (file: File, docId: string): Promise<void> => {
+   const handleFileUpload = (file: File, docId: string) => {
       if (!user) return;
       const storageRef = ref(storage, `users/${user.uid}/maize-bills/${docId}_${file.name}`);
-      try {
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadUrl = await getDownloadURL(snapshot.ref);
-        const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', docId);
-        await updateDoc(docRef, { billPdfUrl: downloadUrl });
-        toast({ title: 'Upload successful', description: 'Bill PDF has been linked.' });
-      } catch (error) {
+      const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', docId);
+
+      toast({ title: 'Uploading PDF...', description: 'Your bill is being uploaded in the background.' });
+
+      uploadBytes(storageRef, file).then(snapshot => {
+        getDownloadURL(snapshot.ref).then(downloadUrl => {
+          updateDocumentNonBlocking(docRef, { billPdfUrl: downloadUrl });
+          toast({ title: 'Upload successful!', description: 'Bill PDF has been linked.' });
+        });
+      }).catch(error => {
         console.error("File upload error:", error);
         toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the bill PDF.' });
-        throw error;
-      }
+      });
   };
 
   const handleDelete = () => {
@@ -188,6 +190,10 @@ export function MaizePurchasesClient() {
 
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
     setDocumentNonBlocking(docRef, purchaseData, { merge: true });
+    
+    if (values.billPdfFile && values.billPdfFile.length > 0) {
+        handleFileUpload(values.billPdfFile[0], id);
+    }
 
     const action = editingPurchase ? `Updated maize purchase from "${values.farmerName}".` : `Added a new maize purchase from "${values.farmerName}".`;
     addActivityLog(action);
@@ -196,14 +202,6 @@ export function MaizePurchasesClient() {
       title: editingPurchase ? 'Purchase updated' : 'Purchase added',
       description: `Purchase from "${values.farmerName}" has been saved.`
     });
-    
-    if (values.billPdfFile && values.billPdfFile.length > 0) {
-        try {
-            await handleFileUpload(values.billPdfFile[0], id);
-        } catch(e) {
-            // Error is already toasted
-        }
-    }
 
     setIsSubmitting(false);
     form.reset();
