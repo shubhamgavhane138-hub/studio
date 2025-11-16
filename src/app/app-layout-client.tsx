@@ -1,25 +1,45 @@
+
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Toaster } from '@/components/ui/toaster';
-import { useUser } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
 import { useEffect } from 'react';
-import { Loader2, Bell, Search } from 'lucide-react';
+import { Loader2, Bell, Search, LogOut, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { DateFilter } from '@/components/date-filter';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+
 
 export function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isUserLoading } = useUser();
+  const auth = useAuth();
   const router = useRouter();
+  const userAvatar = PlaceHolderImages.find(img => img.id === 'user-avatar');
 
   useEffect(() => {
     if (!isUserLoading && !user && pathname !== '/login') {
       router.push('/login');
     }
   }, [user, isUserLoading, pathname, router]);
+  
+  const handleLogout = async () => {
+    await auth.signOut();
+    router.push('/login');
+  };
 
   if (isUserLoading && pathname !== '/login') {
     return (
@@ -56,6 +76,36 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-4">
              {pathname === '/' && <DateFilter />}
             <Bell className="h-5 w-5 text-muted-foreground" />
+             <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="secondary" size="icon" className="rounded-full">
+                  <Avatar className="h-8 w-8">
+                     <AvatarImage
+                        src={user?.photoURL || userAvatar?.imageUrl}
+                        alt="User"
+                        data-ai-hint={userAvatar?.imageHint}
+                      />
+                    <AvatarFallback>{user?.email?.[0].toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <span className="sr-only">Toggle user menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                  <div className="flex items-center gap-2">
+                    <UserIcon className="h-4 w-4" />
+                    <span>{user?.email}</span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">{children}</main>
