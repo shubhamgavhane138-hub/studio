@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Download, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 
@@ -67,6 +67,7 @@ import {
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateFilter } from '@/components/date-filter';
 
 export function SilageSalesClient() {
   const { toast } = useToast();
@@ -200,10 +201,17 @@ export function SilageSalesClient() {
         title="Silage Sales"
         description="Track silage sales, including buyer information, date, weight, rate, and payment status."
       >
-        <Button onClick={openForm}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Sale
-        </Button>
+        <div className="flex items-center gap-2">
+            <DateFilter />
+            <Button variant="outline">
+                <Download className="mr-2 h-4 w-4" />
+                Download
+            </Button>
+            <Button onClick={openForm}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Sale
+            </Button>
+        </div>
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
@@ -223,7 +231,7 @@ export function SilageSalesClient() {
                 <FormItem><FormLabel>Invoice No.</FormLabel><FormControl><Input placeholder="e.g., INV-001" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="address" render={({ field }) => (
-                <FormItem className="col-span-2"><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., 123 Main St" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem className="col-span-2"><FormLabel>Address</FormLabel><FormControl><Input placeholder="e.g., 123 Main St, Pune" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
@@ -286,6 +294,7 @@ export function SilageSalesClient() {
                 <TableRow>
                   <TableHead>Invoice No.</TableHead>
                   <TableHead>Buyer Name</TableHead>
+                  <TableHead>Address</TableHead>
                   <TableHead>Mobile No.</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Weight (kg)</TableHead>
@@ -293,6 +302,7 @@ export function SilageSalesClient() {
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead className="text-right">Paid</TableHead>
                   <TableHead className="text-center">Status</TableHead>
+                  <TableHead>Invoice PDF</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -302,6 +312,7 @@ export function SilageSalesClient() {
                     <TableRow key={i}>
                       <TableCell><Skeleton className="h-5 w-20" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
@@ -309,6 +320,7 @@ export function SilageSalesClient() {
                       <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-center"><Skeleton className="h-6 w-16 mx-auto" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
                    ))
@@ -317,6 +329,7 @@ export function SilageSalesClient() {
                     <TableRow key={sale.id}>
                       <TableCell>{sale.invoiceNo}</TableCell>
                       <TableCell className="font-medium">{sale.buyerName}</TableCell>
+                      <TableCell>{sale.address}</TableCell>
                       <TableCell>{sale.buyerContact}</TableCell>
                       <TableCell>{new Date(sale.date).toLocaleDateString('en-IN')}</TableCell>
                       <TableCell className="text-right">{sale.weight.toLocaleString('en-IN')}</TableCell>
@@ -325,6 +338,11 @@ export function SilageSalesClient() {
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.paidAmount || 0)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={sale.paymentStatus === 'Paid' ? 'success' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
+                      </TableCell>
+                      <TableCell>
+                          <Button variant="ghost" size="icon">
+                              <FileText className="h-4 w-4" />
+                          </Button>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
@@ -339,7 +357,7 @@ export function SilageSalesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={10} className="h-24 text-center">No silage sales found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={12} className="h-24 text-center">No silage sales found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
@@ -349,3 +367,5 @@ export function SilageSalesClient() {
     </>
   );
 }
+
+    
