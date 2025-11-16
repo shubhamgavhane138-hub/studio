@@ -29,7 +29,6 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useAuth, useUser } from '@/firebase';
 import { Button } from './ui/button';
-import { getAuth } from 'firebase/auth';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -80,11 +79,6 @@ export function AppSidebar() {
     )
   }
 
-  if (!user && pathname !== '/login') {
-    // router.push('/login'); // This can cause render loops, handle redirect in a useEffect in pages
-    return null;
-  }
-  
   if (!user) {
     return null;
   }
