@@ -141,12 +141,12 @@ const analyzeFinancialsPrompt = ai.definePrompt({
       - Recommendations should be practical and directly related to the data.
 
   **Input Data:**
-  - Silage Sales: {{json stringify=true silageSales}}
-  - Soyabin Sales: {{json stringify=true soyabinSales}}
-  - Maize Purchases: {{json stringify=true maizePurchases}}
-  - Soyabin Purchases: {{json stringify=true soyabinPurchases}}
-  - General Purchases: {{json stringify=true generalPurchases}}
-  - Other Expenses: {{json stringify=true otherExpenses}}
+  - Silage Sales: {{json silageSales stringify=true}}
+  - Soyabin Sales: {{json soyabinSales stringify=true}}
+  - Maize Purchases: {{json maizePurchases stringify=true}}
+  - Soyabin Purchases: {{json soyabinPurchases stringify=true}}
+  - General Purchases: {{json generalPurchases stringify=true}}
+  - Other Expenses: {{json otherExpenses stringify=true}}
   
   Produce the output strictly in the specified JSON schema.
   `,
