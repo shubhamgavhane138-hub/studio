@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -72,8 +73,8 @@ export default function DashboardPage() {
   const { data: generalPurchases, isLoading: generalPurchasesLoading } = useCollection<Purchase>(generalPurchasesQuery);
 
 
-  const { totalRevenue, totalWeightSold, salesChange } = useMemo(() => {
-    if (!silageSales && !soyabinSales) return { totalRevenue: 0, totalWeightSold: 0, salesChange: 0 };
+  const { totalSilageRevenue, totalWeightSold, salesChange } = useMemo(() => {
+    if (!silageSales) return { totalSilageRevenue: 0, totalWeightSold: 0, salesChange: 0 };
     const now = new Date();
     const lastMonth = subMonths(now, 1);
     const startOfThisMonth = startOfMonth(now);
@@ -83,20 +84,13 @@ export default function DashboardPage() {
     let currentMonthSales = 0;
     let lastMonthSales = 0;
     let totalWeight = 0;
+    let totalRevenue = 0;
     
-    (silageSales || []).forEach(sale => {
+    silageSales.forEach(sale => {
         const saleDate = new Date(sale.date);
-        if (saleDate >= startOfThisMonth) {
-            currentMonthSales += sale.totalAmount;
-        }
-        if (saleDate >= startOfLastMonth && saleDate <= endOfLastMonth) {
-            lastMonthSales += sale.totalAmount;
-        }
+        totalRevenue += sale.totalAmount;
         totalWeight += sale.weight;
-    });
 
-    (soyabinSales || []).forEach(sale => {
-        const saleDate = new Date(sale.date);
         if (saleDate >= startOfThisMonth) {
             currentMonthSales += sale.totalAmount;
         }
@@ -106,16 +100,20 @@ export default function DashboardPage() {
     });
 
     const change = lastMonthSales > 0 ? ((currentMonthSales - lastMonthSales) / lastMonthSales) * 100 : currentMonthSales > 0 ? 100 : 0;
-    
-    const totalSilageSales = (silageSales || []).reduce((acc, sale) => acc + sale.totalAmount, 0);
-    const totalSoyabinSales = (soyabinSales || []).reduce((acc, sale) => acc + sale.totalAmount, 0);
 
     return { 
-      totalRevenue: totalSilageSales + totalSoyabinSales, 
-      totalWeightSold: totalWeight, // Note: This only represents silage weight
+      totalSilageRevenue: totalRevenue, 
+      totalWeightSold: totalWeight,
       salesChange: change 
     };
+  }, [silageSales]);
+
+  const totalRevenue = useMemo(() => {
+    const totalSilageSales = (silageSales || []).reduce((acc, sale) => acc + sale.totalAmount, 0);
+    const totalSoyabinSales = (soyabinSales || []).reduce((acc, sale) => acc + sale.totalAmount, 0);
+    return totalSilageSales + totalSoyabinSales;
   }, [silageSales, soyabinSales]);
+
 
   const { totalMaizePurchase, totalMaizeWeight, maizeChange } = useMemo(() => {
     if (!maizePurchases) return { totalMaizePurchase: 0, totalMaizeWeight: 0, maizeChange: 0 };
@@ -221,14 +219,14 @@ export default function DashboardPage() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                  <CardTitle className="text-sm font-medium">Silage Sales</CardTitle>
                   <Sprout className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalRevenue)}</div>}
-                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">From Silage & Soyabin Sales</p>}
+                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSilageRevenue)}</div>}
+                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">From all silage sales</p>}
                   {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
-                    <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                    <div className="mt-2 flex items-center gap-1 text-green-600">
                       <ArrowUp className="h-4 w-4" />
                       <span>{salesChange.toFixed(1)}% from last month</span>
                     </div>
@@ -244,7 +242,7 @@ export default function DashboardPage() {
                   {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalMaizePurchase)}</div>}
                   {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalMaizeWeight.toLocaleString('en-IN')} kg</p>}
                    {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
-                    <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                    <div className="mt-2 flex items-center gap-1 text-green-600">
                       <ArrowUp className="h-4 w-4" />
                       <span>{maizeChange.toFixed(1)}% from last month</span>
                     </div>
@@ -365,4 +363,5 @@ export default function DashboardPage() {
       </Tabs>
     </div>
   );
-}
+
+    
