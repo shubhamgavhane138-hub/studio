@@ -14,6 +14,7 @@ import {
   LogOut,
   Loader2,
   ChevronDown,
+  BrainCircuit,
 } from 'lucide-react';
 
 import {
