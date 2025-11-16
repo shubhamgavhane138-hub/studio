@@ -6,7 +6,8 @@ export const purchaseSchema = z.object({
   sellerContact: z.string().optional(),
   date: z.string().min(1, { message: 'Date is required.' }),
   product: z.string().min(2, { message: 'Product name must be at least 2 characters.' }),
-  amount: z.coerce.number().min(0, { message: 'Amount must be a positive number.' }),
+  quantity: z.coerce.number().min(0, { message: 'Quantity must be a positive number.' }),
+  rate: z.coerce.number().min(0, { message: 'Rate must be a positive number.' }),
 });
 
 export type PurchaseFormValues = z.infer<typeof purchaseSchema>;

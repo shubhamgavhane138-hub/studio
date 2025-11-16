@@ -82,7 +82,8 @@ export function OtherPurchasesClient() {
       sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
-      amount: 0,
+      quantity: 0,
+      rate: 0,
     },
   });
 
@@ -127,10 +128,13 @@ export function OtherPurchasesClient() {
 
   const onSubmit = (values: PurchaseFormValues) => {
     if (!user) return;
+
+    const totalAmount = values.quantity * values.rate;
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'purchases')).id;
     const purchaseData: Purchase = {
       id,
-      ...values
+      ...values,
+      totalAmount,
     };
     
     const docRef = doc(firestore, 'users', user.uid, 'purchases', id);
@@ -156,7 +160,8 @@ export function OtherPurchasesClient() {
       sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
-      amount: 0,
+      quantity: 0,
+      rate: 0,
     });
     setIsFormOpen(true);
   };
@@ -192,8 +197,11 @@ export function OtherPurchasesClient() {
               <FormField control={form.control} name="date" render={({ field }) => (
                 <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
-              <FormField control={form.control} name="amount" render={({ field }) => (
-                <FormItem><FormLabel>Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+              <FormField control={form.control} name="quantity" render={({ field }) => (
+                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" step="1" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="rate" render={({ field }) => (
+                <FormItem><FormLabel>Rate (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
               )}/>
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
@@ -228,7 +236,9 @@ export function OtherPurchasesClient() {
                   <TableHead>Seller</TableHead>
                   <TableHead>Mobile No.</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead className="text-right">Rate</TableHead>
+                  <TableHead className="text-right">Total Amount</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -240,7 +250,9 @@ export function OtherPurchasesClient() {
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
                   ))
@@ -251,7 +263,9 @@ export function OtherPurchasesClient() {
                       <TableCell>{purchase.sellerName}</TableCell>
                       <TableCell>{purchase.sellerContact}</TableCell>
                       <TableCell>{new Date(purchase.date).toLocaleDateString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.amount)}</TableCell>
+                      <TableCell className="text-right">{purchase.quantity.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
+                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -265,7 +279,7 @@ export function OtherPurchasesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={6} className="h-24 text-center">No purchases found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="h-24 text-center">No purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

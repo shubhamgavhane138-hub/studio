@@ -20,7 +20,9 @@ export interface Purchase {
   sellerContact?: string;
   date: string;
   product: string;
-  amount: number;
+  quantity: number;
+  rate: number;
+  totalAmount: number;
 }
 
 export interface MaizePurchase {
