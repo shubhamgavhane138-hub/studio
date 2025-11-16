@@ -249,7 +249,7 @@ export function SoyabinPurchasesClient() {
                   filteredPurchases.map(purchase => (
                     <TableRow key={purchase.id}>
                       <TableCell className="font-medium">{purchase.sellerName}</TableCell>
-                      <TableCell>{purchase.date}</TableCell>
+                      <TableCell>{new Date(purchase.date).toLocaleDateString('en-IN')}</TableCell>
                       <TableCell className="text-right">{purchase.weight.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
                       <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>

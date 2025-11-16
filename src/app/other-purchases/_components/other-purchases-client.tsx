@@ -233,7 +233,7 @@ export function OtherPurchasesClient() {
                       <TableCell className="font-medium">{purchase.product}</TableCell>
                       <TableCell>{purchase.sellerName}</TableCell>
                       <TableCell>{purchase.sellerContact}</TableCell>
-                      <TableCell>{purchase.date}</TableCell>
+                      <TableCell>{new Date(purchase.date).toLocaleDateString('en-IN')}</TableCell>
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.amount)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>

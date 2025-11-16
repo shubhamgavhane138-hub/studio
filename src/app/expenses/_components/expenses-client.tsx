@@ -252,7 +252,7 @@ export function ExpensesClient() {
                   filteredExpenses.map(expense => (
                     <TableRow key={expense.id}>
                       <TableCell className="font-medium">{expense.expenseName}</TableCell>
-                      <TableCell>{expense.date}</TableCell>
+                      <TableCell>{new Date(expense.date).toLocaleDateString('en-IN')}</TableCell>
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(expense.amount)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>

@@ -194,7 +194,7 @@ export default function DashboardPage() {
                     <TableCell>
                       <div className="font-medium">{transaction.buyerName}</div>
                       <div className="text-sm text-muted-foreground">
-                        {transaction.date}
+                        {new Date(transaction.date).toLocaleDateString('en-IN')}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">

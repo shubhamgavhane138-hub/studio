@@ -280,7 +280,7 @@ export function SilageSalesClient() {
                       <TableCell>{sale.invoiceNo}</TableCell>
                       <TableCell className="font-medium">{sale.buyerName}</TableCell>
                       <TableCell>{sale.buyerContact}</TableCell>
-                      <TableCell>{sale.date}</TableCell>
+                      <TableCell>{new Date(sale.date).toLocaleDateString('en-IN')}</TableCell>
                       <TableCell className="text-right">{sale.weight.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.rate)}</TableCell>
                       <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.totalAmount)}</TableCell>
