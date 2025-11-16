@@ -163,7 +163,7 @@ export function SilageSalesClient() {
     setIsFormOpen(true);
   };
   
-  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];
+  const paymentStatusOptions: PaymentStatus[] = ['Pending', 'Cash', 'Online'];
 
   return (
     <>

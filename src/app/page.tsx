@@ -164,7 +164,7 @@ export default function DashboardPage() {
                 />
                 <ChartTooltip
                   cursor={false}
-                  content={<ChartTooltipContent indicator="dot" formatter={(value, name) => <span>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value))}</span>} />}
+                  content={<ChartTooltipContent indicator="dot" formatter={(value) => <span>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value))}</span>} />}
                 />
                 <Bar dataKey="sales" fill="var(--color-sales)" radius={4} />
                 <Bar dataKey="expenses" fill="var(--color-expenses)" radius={4} />

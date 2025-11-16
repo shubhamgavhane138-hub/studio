@@ -154,7 +154,7 @@ export function SoyabinSalesClient() {
     setIsFormOpen(true);
   };
   
-  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];
+  const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending'];
 
   return (
     <>
