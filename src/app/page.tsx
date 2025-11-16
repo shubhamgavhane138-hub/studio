@@ -23,7 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { DollarSign, Scale, Tractor } from 'lucide-react';
+import { DollarSign, Package, Tractor, Scale, Sprout } from 'lucide-react';
 import type { ChartConfig } from '@/components/ui/chart';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
@@ -122,7 +122,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Silage Sold</CardTitle>
-            <Scale className="h-4 w-4 text-muted-foreground" />
+            <Sprout className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
              {isLoading ? (
