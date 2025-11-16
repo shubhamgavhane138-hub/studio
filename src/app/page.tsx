@@ -29,6 +29,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebas
 import { collection } from 'firebase/firestore';
 import type { SilageSale, OtherExpense } from '@/lib/types';
 import { subMonths, format, startOfMonth, endOfMonth } from 'date-fns';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const chartConfig = {
   sales: {
@@ -49,13 +50,13 @@ export default function DashboardPage() {
     () => (user ? collection(firestore, 'users', user.uid, 'silageSales') : null),
     [firestore, user]
   );
-  const { data: silageSales } = useCollection<SilageSale>(silageSalesQuery);
+  const { data: silageSales, isLoading: silageSalesLoading } = useCollection<SilageSale>(silageSalesQuery);
 
   const expensesQuery = useMemoFirebase(
     () => (user ? collection(firestore, 'users', user.uid, 'otherExpenses') : null),
     [firestore, user]
   );
-  const { data: expenses } = useCollection<OtherExpense>(expensesQuery);
+  const { data: expenses, isLoading: expensesLoading } = useCollection<OtherExpense>(expensesQuery);
 
   const totalSales = useMemo(() => silageSales?.reduce((acc, sale) => acc + sale.totalAmount, 0) || 0, [silageSales]);
   const totalExpenses = useMemo(() => expenses?.reduce((acc, expense) => acc + expense.amount, 0) || 0, [expenses]);
@@ -95,6 +96,7 @@ export default function DashboardPage() {
     return data;
   }, [silageSales, expenses]);
 
+  const isLoading = silageSalesLoading || expensesLoading;
 
   return (
     <div className="flex flex-col gap-6">
@@ -105,9 +107,13 @@ export default function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}
-            </div>
+            {isLoading ? (
+                <Skeleton className="h-8 w-3/4" />
+            ) : (
+                <div className="text-2xl font-bold">
+                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}
+                </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Based on all silage sales
             </p>
@@ -119,9 +125,13 @@ export default function DashboardPage() {
             <Scale className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {(totalWeightSold / 1000).toLocaleString('en-IN')} Tonnes
-            </div>
+             {isLoading ? (
+                <Skeleton className="h-8 w-1/2" />
+             ) : (
+                <div className="text-2xl font-bold">
+                {(totalWeightSold / 1000).toLocaleString('en-IN')} Tonnes
+                </div>
+             )}
             <p className="text-xs text-muted-foreground">
               Total weight of silage sold
             </p>
@@ -133,9 +143,13 @@ export default function DashboardPage() {
             <Tractor className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}
-            </div>
+            {isLoading ? (
+                <Skeleton className="h-8 w-3/4" />
+            ) : (
+                <div className="text-2xl font-bold">
+                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}
+                </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Sum of all recorded expenses
             </p>
@@ -149,27 +163,33 @@ export default function DashboardPage() {
             <CardDescription>Monthly Sales vs Expenses</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
-            <ChartContainer config={chartConfig} className="h-[300px] w-full">
-              <BarChart data={chartData} accessibilityLayer>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  tickMargin={10}
-                  axisLine={false}
-                  tickFormatter={(value) => value.slice(0, 3)}
-                />
-                <YAxis
-                  tickFormatter={(value) => `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact' }).format(Number(value))}`}
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent indicator="dot" formatter={(value) => <span>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value))}</span>} />}
-                />
-                <Bar dataKey="sales" fill="var(--color-sales)" radius={4} />
-                <Bar dataKey="expenses" fill="var(--color-expenses)" radius={4} />
-              </BarChart>
-            </ChartContainer>
+            {isLoading ? (
+              <div className="h-[300px] w-full flex items-center justify-center">
+                <Skeleton className="h-full w-full" />
+              </div>
+            ) : (
+              <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                <BarChart data={chartData} accessibilityLayer>
+                  <CartesianGrid vertical={false} />
+                  <XAxis
+                    dataKey="month"
+                    tickLine={false}
+                    tickMargin={10}
+                    axisLine={false}
+                    tickFormatter={(value) => value.slice(0, 3)}
+                  />
+                  <YAxis
+                    tickFormatter={(value) => `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact' }).format(Number(value))}`}
+                  />
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent indicator="dot" formatter={(value) => <span>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value))}</span>} />}
+                  />
+                  <Bar dataKey="sales" fill="var(--color-sales)" radius={4} />
+                  <Bar dataKey="expenses" fill="var(--color-expenses)" radius={4} />
+                </BarChart>
+              </ChartContainer>
+            )}
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">
@@ -189,33 +209,50 @@ export default function DashboardPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentTransactions.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell>
-                      <div className="font-medium">{transaction.buyerName}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {new Date(transaction.date).toLocaleDateString('en-IN')}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(transaction.totalAmount)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge
-                        variant={
-                          transaction.paymentStatus === 'Paid'
-                            ? 'default'
-                            : transaction.paymentStatus === 'Pending'
-                            ? 'destructive'
-                            : 'secondary'
-                        }
-                        className="capitalize"
-                      >
-                        {transaction.paymentStatus}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {isLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                        <TableRow key={i}>
+                            <TableCell>
+                                <Skeleton className="h-5 w-24 mb-1" />
+                                <Skeleton className="h-4 w-20" />
+                            </TableCell>
+                            <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                            <TableCell className="text-right"><Skeleton className="h-6 w-14 ml-auto" /></TableCell>
+                        </TableRow>
+                    ))
+                ) : recentTransactions.length > 0 ? (
+                    recentTransactions.map((transaction) => (
+                    <TableRow key={transaction.id}>
+                        <TableCell>
+                        <div className="font-medium">{transaction.buyerName}</div>
+                        <div className="text-sm text-muted-foreground">
+                            {new Date(transaction.date).toLocaleDateString('en-IN')}
+                        </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                        {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(transaction.totalAmount)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                        <Badge
+                            variant={
+                            transaction.paymentStatus === 'Paid'
+                                ? 'default'
+                                : transaction.paymentStatus === 'Pending'
+                                ? 'destructive'
+                                : 'secondary'
+                            }
+                            className="capitalize"
+                        >
+                            {transaction.paymentStatus}
+                        </Badge>
+                        </TableCell>
+                    </TableRow>
+                    ))
+                ) : (
+                    <TableRow>
+                        <TableCell colSpan={3} className="h-24 text-center">No recent sales.</TableCell>
+                    </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
