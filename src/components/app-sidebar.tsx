@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -231,6 +232,7 @@ export function AppSidebar() {
             size="icon"
             onClick={handleLogout}
             className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+            aria-label="Log out"
           >
             <LogOut className="h-5 w-5" />
           </Button>
