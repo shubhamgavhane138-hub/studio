@@ -8,6 +8,7 @@ import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Link from 'next/link';
+import Papa from 'papaparse';
 
 import type { MaizePurchase, PaymentStatus } from '@/lib/types';
 import { maizePurchaseSchema, type MaizePurchaseFormValues } from './form-schema';
@@ -223,6 +224,41 @@ export function MaizePurchasesClient() {
     setIsFormOpen(true);
   };
   
+    const handleDownload = () => {
+    if (!filteredPurchases) {
+        toast({
+            variant: 'destructive',
+            title: 'No data available',
+            description: 'There is no data to download.',
+        });
+        return;
+    }
+
+    const csvData = Papa.unparse(filteredPurchases.map((purchase, index) => ({
+        'ID': index + 1,
+        'Farmer Name': purchase.farmerName,
+        'Date': new Date(purchase.date).toLocaleDateString('en-IN'),
+        'Address': purchase.address,
+        'Weight (kg)': purchase.weight,
+        'Rate': purchase.rate,
+        'Status': purchase.paymentStatus,
+        'Total Amount': purchase.totalAmount,
+        'Bill PDF URL': purchase.billPdfUrl
+    })));
+
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.href) {
+        URL.revokeObjectURL(link.href);
+    }
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `maize-purchases-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+  
   const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];
   const fileRef = form.register('billPdfFile');
 
@@ -241,7 +277,7 @@ export function MaizePurchasesClient() {
         </div>
         <div className="flex items-center gap-2">
             <DateFilter />
-            <Button variant="outline">
+            <Button variant="outline" onClick={handleDownload}>
                 <Download className="mr-2 h-4 w-4" />
                 Download
             </Button>

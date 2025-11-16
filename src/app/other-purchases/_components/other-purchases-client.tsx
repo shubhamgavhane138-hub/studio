@@ -7,6 +7,7 @@ import { MoreHorizontal, PlusCircle, Download, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
+import Papa from 'papaparse';
 
 import type { Purchase } from '@/lib/types';
 import { purchaseSchema, type PurchaseFormValues } from './form-schema';
@@ -167,6 +168,38 @@ export function OtherPurchasesClient() {
     });
     setIsFormOpen(true);
   };
+  
+  const handleDownload = () => {
+    if (!filteredPurchases) {
+        toast({
+            variant: 'destructive',
+            title: 'No data available',
+            description: 'There is no data to download.',
+        });
+        return;
+    }
+
+    const csvData = Papa.unparse(filteredPurchases.map(purchase => ({
+        'ID': purchase.id,
+        'Seller Name': purchase.sellerName,
+        'Mobile No.': purchase.sellerContact,
+        'Product': purchase.product,
+        'Date': new Date(purchase.date).toLocaleDateString('en-IN'),
+        'Amount': purchase.amount,
+    })));
+
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.href) {
+        URL.revokeObjectURL(link.href);
+    }
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `general-purchases-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
 
   return (
     <>
@@ -183,7 +216,7 @@ export function OtherPurchasesClient() {
         </div>
         <div className="flex items-center gap-2">
             <DateFilter />
-            <Button variant="outline">
+            <Button variant="outline" onClick={handleDownload}>
                 <Download className="mr-2 h-4 w-4" />
                 Download
             </Button>

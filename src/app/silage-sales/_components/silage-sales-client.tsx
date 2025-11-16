@@ -7,6 +7,7 @@ import { MoreHorizontal, PlusCircle, Download, FileText, Loader2, UploadCloud } 
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import Papa from 'papaparse';
 
 import type { SilageSale, PaymentStatus } from '@/lib/types';
 import { silageSaleSchema, type SilageSaleFormValues } from './form-schema';
@@ -237,6 +238,43 @@ export function SilageSalesClient() {
     setIsFormOpen(true);
   };
   
+  const handleDownload = () => {
+    if (!filteredSales) {
+        toast({
+            variant: 'destructive',
+            title: 'No data available',
+            description: 'There is no data to download.',
+        });
+        return;
+    }
+
+    const csvData = Papa.unparse(filteredSales.map(sale => ({
+        'Invoice No.': sale.invoiceNo,
+        'Buyer Name': sale.buyerName,
+        'Address': sale.address,
+        'Mobile No.': sale.buyerContact,
+        'Date': new Date(sale.date).toLocaleDateString('en-IN'),
+        'Weight (kg)': sale.weight,
+        'Rate': sale.rate,
+        'Total Amount': sale.totalAmount,
+        'Paid Amount': sale.paidAmount || 0,
+        'Payment Status': sale.paymentStatus,
+        'Invoice PDF URL': sale.invoicePdfUrl
+    })));
+
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.href) {
+        URL.revokeObjectURL(link.href);
+    }
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `silage-sales-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+  
   const paymentStatusOptions: PaymentStatus[] = ['Pending', 'Paid', 'Partial'];
   const fileRef = form.register('invoicePdfFile');
 
@@ -248,7 +286,7 @@ export function SilageSalesClient() {
       >
         <div className="flex items-center gap-2">
             <DateFilter />
-            <Button variant="outline">
+            <Button variant="outline" onClick={handleDownload}>
                 <Download className="mr-2 h-4 w-4" />
                 Download
             </Button>
