@@ -1,0 +1,231 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { format } from 'date-fns';
+
+import type { Purchase } from '@/lib/types';
+import { purchaseSchema, type PurchaseFormValues } from './form-schema';
+import { useToast } from '@/hooks/use-toast';
+import { generateId } from '@/lib/data';
+
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+
+interface OtherPurchasesClientProps {
+  data: Purchase[];
+}
+
+export function OtherPurchasesClient({ data }: OtherPurchasesClientProps) {
+  const { toast } = useToast();
+  const [purchases, setPurchases] = useState<Purchase[]>(data);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
+  const [deletePurchase, setDeletePurchase] = useState<Purchase | null>(null);
+
+  const form = useForm<PurchaseFormValues>({
+    resolver: zodResolver(purchaseSchema),
+    defaultValues: {
+      sellerName: '',
+      date: new Date().toISOString().split('T')[0],
+      product: '',
+      amount: 0,
+    },
+  });
+
+  const filteredPurchases = useMemo(() => {
+    return purchases.filter(purchase =>
+      purchase.sellerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      purchase.product.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [purchases, searchTerm]);
+
+  const handleEdit = (purchase: Purchase) => {
+    setEditingPurchase(purchase);
+    form.reset({
+      ...purchase,
+      date: format(new Date(purchase.date), 'yyyy-MM-dd'),
+    });
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = () => {
+    if (!deletePurchase) return;
+    setPurchases(purchases.filter(p => p.id !== deletePurchase.id));
+    toast({ title: 'Purchase deleted', description: `Purchase of "${deletePurchase.product}" has been deleted.` });
+    setDeletePurchase(null);
+  };
+
+  const onSubmit = (values: PurchaseFormValues) => {
+    if (editingPurchase) {
+      const updatedPurchase: Purchase = { ...editingPurchase, ...values };
+      setPurchases(purchases.map(p => (p.id === editingPurchase.id ? updatedPurchase : p)));
+      toast({ title: 'Purchase updated', description: `Purchase of "${values.product}" has been updated.` });
+    } else {
+      const newPurchase: Purchase = {
+        id: generateId(),
+        ...values,
+      };
+      setPurchases([newPurchase, ...purchases]);
+      toast({ title: 'Purchase added', description: `Purchase of "${values.product}" has been added.` });
+    }
+    form.reset();
+    setIsFormOpen(false);
+    setEditingPurchase(null);
+  };
+
+  const openForm = () => {
+    setEditingPurchase(null);
+    form.reset({
+      sellerName: '',
+      date: new Date().toISOString().split('T')[0],
+      product: '',
+      amount: 0,
+    });
+    setIsFormOpen(true);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Other Purchases"
+        description="Track purchases of materials and other items."
+      >
+        <Button onClick={openForm}>
+          <PlusCircle className="mr-2 h-4 w-4" />
+          Add Purchase
+        </Button>
+      </PageHeader>
+      
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>{editingPurchase ? 'Edit Purchase' : 'Add New Purchase'}</DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField control={form.control} name="sellerName" render={({ field }) => (
+                <FormItem><FormLabel>Seller Name</FormLabel><FormControl><Input placeholder="e.g., Tractor World" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="product" render={({ field }) => (
+                <FormItem><FormLabel>Product/Material</FormLabel><FormControl><Input placeholder="e.g., Tractor Parts" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="date" render={({ field }) => (
+                <FormItem><FormLabel>Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <FormField control={form.control} name="amount" render={({ field }) => (
+                <FormItem><FormLabel>Amount (₹)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+              )}/>
+              <DialogFooter>
+                <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
+                <Button type="submit">{editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
+      <AlertDialog open={!!deletePurchase} onOpenChange={() => setDeletePurchase(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>This action will permanently delete the purchase record for "{deletePurchase?.product}".</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>Continue</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Card>
+        <CardContent>
+          <div className="py-4"><Input placeholder="Search by seller or product..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="max-w-sm" /></div>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Seller</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead className="text-right">Amount (₹)</TableHead>
+                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredPurchases.length > 0 ? (
+                  filteredPurchases.map(purchase => (
+                    <TableRow key={purchase.id}>
+                      <TableCell className="font-medium">{purchase.product}</TableCell>
+                      <TableCell>{purchase.sellerName}</TableCell>
+                      <TableCell>{purchase.date}</TableCell>
+                      <TableCell className="text-right">{purchase.amount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => handleEdit(purchase)}>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setDeletePurchase(purchase)} className="text-destructive">Delete</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow><TableCell colSpan={5} className="h-24 text-center">No results found.</TableCell></TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </>
+  );
+}

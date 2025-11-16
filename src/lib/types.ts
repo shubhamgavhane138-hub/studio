@@ -1,0 +1,56 @@
+export type PaymentStatus = 'Paid' | 'Pending' | 'Partial';
+
+export interface SilageSale {
+  id: string;
+  buyerName: string;
+  date: string;
+  weight: number; // in kgs
+  rate: number; // per kg
+  paymentStatus: PaymentStatus;
+  totalAmount: number;
+}
+
+export interface Purchase {
+  id: string;
+  sellerName: string;
+  date: string;
+  product: string;
+  amount: number;
+}
+
+export interface MaizePurchase {
+  id: string;
+  farmerName: string;
+  date: string;
+  weight: number; // in kgs
+  rate: number; // per kg
+  paymentStatus: PaymentStatus;
+  totalAmount: number;
+}
+
+export interface Expense {
+  id: string;
+  name: string;
+  date: string;
+  amount: number;
+}
+
+export interface SoyabinPurchase {
+  id: string;
+  sellerName: string;
+  date: string;
+  weight: number; // in kgs
+  rate: number; // per kg
+  paymentStatus: PaymentStatus;
+  totalAmount: number;
+}
+
+export interface SoyabinSale {
+  id: string;
+  buyerName: string;
+  date: string;
+  quantity: number; // in units/bags
+  rate: number; // per unit/bag
+  paymentStatus: PaymentStatus;
+  totalAmount: number;
+}
