@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -175,14 +176,14 @@ export function MaizePurchasesClient() {
     setDeletePurchase(null);
   };
 
-  const onSubmit = async (values: MaizePurchaseFormValues) => {
+  const onSubmit = (values: MaizePurchaseFormValues) => {
     if (!user) return;
     setIsSubmitting(true);
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'maizePurchases')).id;
     
-    const purchaseData: Omit<MaizePurchase, 'billPdfUrl' | 'id'> & { id?: string; billPdfUrl?: string } = {
+    const purchaseData: Omit<MaizePurchase, 'billPdfUrl' | 'id'> & { id?: string; billPdfUrl?: string, billPdfFile?: any } = {
         ...values,
         totalAmount: finalTotalAmount,
     };
@@ -193,26 +194,15 @@ export function MaizePurchasesClient() {
         purchaseData.billPdfUrl = editingPurchase.billPdfUrl;
     }
     
+    const fileToUpload = purchaseData.billPdfFile?.[0];
+    // This is the invalid data, so we remove it.
+    delete purchaseData.billPdfFile;
+    
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
-    // First, save the document without the URL.
-    await setDocumentNonBlocking(docRef, { ...purchaseData, id }, { merge: true });
+    setDocumentNonBlocking(docRef, { ...purchaseData, id }, { merge: true });
 
-    if (values.billPdfFile && values.billPdfFile.length > 0) {
-        const file = values.billPdfFile[0];
-        const storageRef = ref(storage, `users/${user.uid}/maize-bills/${id}_${file.name}`);
-        
-        toast({ title: 'Uploading PDF...', description: 'Your bill is being uploaded.' });
-        
-        uploadBytes(storageRef, file).then(snapshot => {
-            getDownloadURL(snapshot.ref).then(downloadUrl => {
-                const docToUpdateRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
-                updateDocumentNonBlocking(docToUpdateRef, { billPdfUrl: downloadUrl });
-                toast({ title: 'Upload successful!', description: 'Bill PDF has been linked.' });
-            });
-        }).catch(error => {
-            console.error("File upload error:", error);
-            toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the bill PDF.' });
-        });
+    if (fileToUpload) {
+        handleFileUpload(fileToUpload, id);
     }
 
     const action = editingPurchase ? `Updated maize purchase from "${values.farmerName}".` : `Added a new maize purchase from "${values.farmerName}".`;
@@ -472,3 +462,5 @@ export function MaizePurchasesClient() {
     </>
   );
 }
+
+    

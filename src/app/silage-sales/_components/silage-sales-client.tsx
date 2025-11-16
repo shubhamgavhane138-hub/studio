@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -177,14 +178,14 @@ export function SilageSalesClient() {
       });
   };
 
-  const onSubmit = async (values: SilageSaleFormValues) => {
+  const onSubmit = (values: SilageSaleFormValues) => {
     if (!user) return;
     setIsSubmitting(true);
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
     
-    const saleData: Omit<SilageSale, 'invoicePdfUrl' | 'id'> & { id?: string; invoicePdfUrl?: string } = {
+    const saleData: Omit<SilageSale, 'invoicePdfUrl' | 'id'> & { id?: string; invoicePdfUrl?: string, invoicePdfFile?: any } = {
         buyerName: values.buyerName,
         buyerContact: values.buyerContact,
         address: values.address,
@@ -195,31 +196,21 @@ export function SilageSalesClient() {
         paymentStatus: values.paymentStatus,
         paidAmount: values.paidAmount,
         totalAmount: finalTotalAmount,
+        invoicePdfFile: values.invoicePdfFile
     };
     
     if (editingSale?.invoicePdfUrl && (!values.invoicePdfFile || values.invoicePdfFile.length === 0)) {
         saleData.invoicePdfUrl = editingSale.invoicePdfUrl;
     }
     
-    const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
-    await setDocumentNonBlocking(docRef, { ...saleData, id }, { merge: true });
+    const fileToUpload = saleData.invoicePdfFile?.[0];
+    delete saleData.invoicePdfFile;
 
-    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
-        const file = values.invoicePdfFile[0];
-        const storageRef = ref(storage, `users/${user.uid}/invoices/${id}_${file.name}`);
-        
-        toast({ title: 'Uploading PDF...', description: 'Your invoice is being uploaded.' });
-        
-        uploadBytes(storageRef, file).then(snapshot => {
-            getDownloadURL(snapshot.ref).then(downloadUrl => {
-                const docToUpdateRef = doc(firestore, 'users', user.uid, 'silageSales', id);
-                updateDocumentNonBlocking(docToUpdateRef, { invoicePdfUrl: downloadUrl });
-                toast({ title: 'Upload successful!', description: 'Invoice PDF has been linked.' });
-            });
-        }).catch(error => {
-            console.error("File upload error:", error);
-            toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
-        });
+    const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
+    setDocumentNonBlocking(docRef, { ...saleData, id }, { merge: true });
+
+    if (fileToUpload) {
+        handleFileUpload(fileToUpload, id);
     }
     
     const action = editingSale ? `Updated silage sale for "${values.buyerName}".` : `Created a new silage sale for "${values.buyerName}".`;
@@ -487,3 +478,5 @@ export function SilageSalesClient() {
     </>
   );
 }
+
+    
