@@ -3,13 +3,15 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { collection, doc } from 'firebase/firestore';
 
 import type { SilageSale, PaymentStatus } from '@/lib/types';
 import { silageSaleSchema, type SilageSaleFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { generateId } from '@/lib/data';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -64,14 +66,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
-interface SilageSalesClientProps {
-  data: SilageSale[];
-}
-
-export function SilageSalesClient({ data }: SilageSalesClientProps) {
+export function SilageSalesClient() {
   const { toast } = useToast();
-  const [sales, setSales] = useState<SilageSale[]>(data);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const salesQuery = useMemoFirebase(
+    () => user ? collection(firestore, 'users', user.uid, 'silageSales') : null,
+    [firestore, user]
+  );
+  const { data: sales, isLoading } = useCollection<SilageSale>(salesQuery);
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSale, setEditingSale] = useState<SilageSale | null>(null);
@@ -89,6 +96,7 @@ export function SilageSalesClient({ data }: SilageSalesClientProps) {
   });
 
   const filteredSales = useMemo(() => {
+    if (!sales) return [];
     return sales.filter(sale =>
       sale.buyerName.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -104,27 +112,32 @@ export function SilageSalesClient({ data }: SilageSalesClientProps) {
   };
 
   const handleDelete = () => {
-    if (!deleteSale) return;
-    setSales(sales.filter(s => s.id !== deleteSale.id));
+    if (!deleteSale || !user) return;
+    const docRef = doc(firestore, 'users', user.uid, 'silageSales', deleteSale.id);
+    deleteDocumentNonBlocking(docRef);
     toast({ title: 'Sale deleted', description: `Sale to "${deleteSale.buyerName}" has been deleted.` });
     setDeleteSale(null);
   };
 
   const onSubmit = (values: SilageSaleFormValues) => {
+    if (!user) return;
+    
     const totalAmount = values.weight * values.rate;
-    if (editingSale) {
-      const updatedSale: SilageSale = { ...editingSale, ...values, totalAmount };
-      setSales(sales.map(s => (s.id === editingSale.id ? updatedSale : s)));
-      toast({ title: 'Sale updated', description: `Sale to "${values.buyerName}" has been updated.` });
-    } else {
-      const newSale: SilageSale = {
-        id: generateId(),
-        ...values,
-        totalAmount,
-      };
-      setSales([newSale, ...sales]);
-      toast({ title: 'Sale added', description: `Sale to "${values.buyerName}" has been added.` });
-    }
+    const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
+    const saleData: SilageSale = {
+      id,
+      ...values,
+      totalAmount,
+    };
+    
+    const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
+    setDocumentNonBlocking(docRef, saleData, { merge: true });
+
+    toast({ 
+      title: editingSale ? 'Sale updated' : 'Sale added', 
+      description: `Sale to "${values.buyerName}" has been saved.` 
+    });
+
     form.reset();
     setIsFormOpen(false);
     setEditingSale(null);
@@ -222,7 +235,19 @@ export function SilageSalesClient({ data }: SilageSalesClientProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSales.length > 0 ? (
+                {isLoading ? (
+                   Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-6 w-16 mx-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                    </TableRow>
+                   ))
+                ) : filteredSales.length > 0 ? (
                   filteredSales.map(sale => (
                     <TableRow key={sale.id}>
                       <TableCell className="font-medium">{sale.buyerName}</TableCell>
@@ -246,7 +271,7 @@ export function SilageSalesClient({ data }: SilageSalesClientProps) {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No results found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No silage sales found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

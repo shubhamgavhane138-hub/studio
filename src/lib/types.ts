@@ -28,9 +28,9 @@ export interface MaizePurchase {
   totalAmount: number;
 }
 
-export interface Expense {
+export interface OtherExpense {
   id: string;
-  name: string;
+  expenseName: string;
   date: string;
   amount: number;
 }

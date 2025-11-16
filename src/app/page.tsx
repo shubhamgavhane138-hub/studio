@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -22,18 +23,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { silageSales, expenses } from '@/lib/data';
 import { DollarSign, Scale, Tractor } from 'lucide-react';
 import type { ChartConfig } from '@/components/ui/chart';
-
-const chartData = [
-  { month: 'January', sales: 186000, expenses: 80000 },
-  { month: 'February', sales: 305000, expenses: 200000 },
-  { month: 'March', sales: 237000, expenses: 120000 },
-  { month: 'April', sales: 73000, expenses: 190000 },
-  { month: 'May', sales: 209000, expenses: 130000 },
-  { month: 'June', sales: 214000, expenses: 140000 },
-];
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { SilageSale, OtherExpense } from '@/lib/types';
+import { subMonths, format, startOfMonth, endOfMonth } from 'date-fns';
 
 const chartConfig = {
   sales: {
@@ -47,13 +42,59 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export default function DashboardPage() {
-  const totalSales = silageSales.reduce((acc, sale) => acc + sale.totalAmount, 0);
-  const totalExpenses = expenses.reduce((acc, expense) => acc + expense.amount, 0);
-  const totalWeightSold = silageSales.reduce((acc, sale) => acc + sale.weight, 0);
+  const { user } = useUser();
+  const firestore = useFirestore();
 
-  const recentTransactions = [...silageSales]
+  const silageSalesQuery = useMemoFirebase(
+    () => (user ? collection(firestore, 'users', user.uid, 'silageSales') : null),
+    [firestore, user]
+  );
+  const { data: silageSales } = useCollection<SilageSale>(silageSalesQuery);
+
+  const expensesQuery = useMemoFirebase(
+    () => (user ? collection(firestore, 'users', user.uid, 'otherExpenses') : null),
+    [firestore, user]
+  );
+  const { data: expenses } = useCollection<OtherExpense>(expensesQuery);
+
+  const totalSales = useMemo(() => silageSales?.reduce((acc, sale) => acc + sale.totalAmount, 0) || 0, [silageSales]);
+  const totalExpenses = useMemo(() => expenses?.reduce((acc, expense) => acc + expense.amount, 0) || 0, [expenses]);
+  const totalWeightSold = useMemo(() => silageSales?.reduce((acc, sale) => acc + sale.weight, 0) || 0, [silageSales]);
+
+  const recentTransactions = useMemo(() => 
+    [...(silageSales || [])]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5);
+    .slice(0, 5),
+  [silageSales]);
+
+  const chartData = useMemo(() => {
+    const data: { month: string; sales: number; expenses: number }[] = [];
+    const today = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const date = subMonths(today, i);
+      const monthLabel = format(date, 'MMMM');
+      const monthStart = startOfMonth(date);
+      const monthEnd = endOfMonth(date);
+
+      const monthlySales = silageSales
+        ?.filter(sale => {
+          const saleDate = new Date(sale.date);
+          return saleDate >= monthStart && saleDate <= monthEnd;
+        })
+        .reduce((acc, sale) => acc + sale.totalAmount, 0) || 0;
+
+      const monthlyExpenses = expenses
+        ?.filter(expense => {
+          const expenseDate = new Date(expense.date);
+          return expenseDate >= monthStart && expenseDate <= monthEnd;
+        })
+        .reduce((acc, expense) => acc + expense.amount, 0) || 0;
+
+      data.push({ month: monthLabel, sales: monthlySales, expenses: monthlyExpenses });
+    }
+    return data;
+  }, [silageSales, expenses]);
+
 
   return (
     <div className="flex flex-col gap-6">
@@ -119,7 +160,7 @@ export default function DashboardPage() {
                   tickFormatter={(value) => value.slice(0, 3)}
                 />
                 <YAxis
-                  tickFormatter={(value) => `₹${value / 1000}k`}
+                  tickFormatter={(value) => `₹${Number(value) / 1000}k`}
                 />
                 <ChartTooltip
                   cursor={false}

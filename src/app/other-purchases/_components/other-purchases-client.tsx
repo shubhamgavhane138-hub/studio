@@ -3,13 +3,14 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { collection, doc } from 'firebase/firestore';
 
 import type { Purchase } from '@/lib/types';
 import { purchaseSchema, type PurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { generateId } from '@/lib/data';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -56,14 +57,19 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { Skeleton } from '@/components/ui/skeleton';
 
-interface OtherPurchasesClientProps {
-  data: Purchase[];
-}
-
-export function OtherPurchasesClient({ data }: OtherPurchasesClientProps) {
+export function OtherPurchasesClient() {
   const { toast } = useToast();
-  const [purchases, setPurchases] = useState<Purchase[]>(data);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const purchasesQuery = useMemoFirebase(
+    () => user ? collection(firestore, 'users', user.uid, 'purchases') : null,
+    [firestore, user]
+  );
+  const { data: purchases, isLoading } = useCollection<Purchase>(purchasesQuery);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
@@ -80,6 +86,7 @@ export function OtherPurchasesClient({ data }: OtherPurchasesClientProps) {
   });
 
   const filteredPurchases = useMemo(() => {
+    if (!purchases) return [];
     return purchases.filter(purchase =>
       purchase.sellerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       purchase.product.toLowerCase().includes(searchTerm.toLowerCase())
@@ -96,25 +103,29 @@ export function OtherPurchasesClient({ data }: OtherPurchasesClientProps) {
   };
 
   const handleDelete = () => {
-    if (!deletePurchase) return;
-    setPurchases(purchases.filter(p => p.id !== deletePurchase.id));
+    if (!deletePurchase || !user) return;
+    const docRef = doc(firestore, 'users', user.uid, 'purchases', deletePurchase.id);
+    deleteDocumentNonBlocking(docRef);
     toast({ title: 'Purchase deleted', description: `Purchase of "${deletePurchase.product}" has been deleted.` });
     setDeletePurchase(null);
   };
 
   const onSubmit = (values: PurchaseFormValues) => {
-    if (editingPurchase) {
-      const updatedPurchase: Purchase = { ...editingPurchase, ...values };
-      setPurchases(purchases.map(p => (p.id === editingPurchase.id ? updatedPurchase : p)));
-      toast({ title: 'Purchase updated', description: `Purchase of "${values.product}" has been updated.` });
-    } else {
-      const newPurchase: Purchase = {
-        id: generateId(),
-        ...values,
-      };
-      setPurchases([newPurchase, ...purchases]);
-      toast({ title: 'Purchase added', description: `Purchase of "${values.product}" has been added.` });
-    }
+    if (!user) return;
+    const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'purchases')).id;
+    const purchaseData: Purchase = {
+      id,
+      ...values
+    };
+    
+    const docRef = doc(firestore, 'users', user.uid, 'purchases', id);
+    setDocumentNonBlocking(docRef, purchaseData, { merge: true });
+
+    toast({
+      title: editingPurchase ? 'Purchase updated' : 'Purchase added',
+      description: `Purchase of "${values.product}" has been saved.`
+    });
+
     form.reset();
     setIsFormOpen(false);
     setEditingPurchase(null);
@@ -199,7 +210,17 @@ export function OtherPurchasesClient({ data }: OtherPurchasesClientProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredPurchases.length > 0 ? (
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : filteredPurchases.length > 0 ? (
                   filteredPurchases.map(purchase => (
                     <TableRow key={purchase.id}>
                       <TableCell className="font-medium">{purchase.product}</TableCell>
@@ -219,7 +240,7 @@ export function OtherPurchasesClient({ data }: OtherPurchasesClientProps) {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={5} className="h-24 text-center">No results found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={5} className="h-24 text-center">No purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

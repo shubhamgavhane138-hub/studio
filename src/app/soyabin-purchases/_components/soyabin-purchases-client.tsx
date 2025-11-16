@@ -3,13 +3,14 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { collection, doc } from 'firebase/firestore';
 
 import type { SoyabinPurchase, PaymentStatus } from '@/lib/types';
 import { soyabinPurchaseSchema, type SoyabinPurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { generateId } from '@/lib/data';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -64,14 +65,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
-interface SoyabinPurchasesClientProps {
-  data: SoyabinPurchase[];
-}
-
-export function SoyabinPurchasesClient({ data }: SoyabinPurchasesClientProps) {
+export function SoyabinPurchasesClient() {
   const { toast } = useToast();
-  const [purchases, setPurchases] = useState<SoyabinPurchase[]>(data);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const purchasesQuery = useMemoFirebase(
+    () => user ? collection(firestore, 'users', user.uid, 'soyabinSeedPurchases') : null,
+    [firestore, user]
+  );
+  const { data: purchases, isLoading } = useCollection<SoyabinPurchase>(purchasesQuery);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPurchase, setEditingPurchase] = useState<SoyabinPurchase | null>(null);
@@ -89,6 +95,7 @@ export function SoyabinPurchasesClient({ data }: SoyabinPurchasesClientProps) {
   });
 
   const filteredPurchases = useMemo(() => {
+    if (!purchases) return [];
     return purchases.filter(purchase =>
       purchase.sellerName.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -104,27 +111,31 @@ export function SoyabinPurchasesClient({ data }: SoyabinPurchasesClientProps) {
   };
 
   const handleDelete = () => {
-    if (!deletePurchase) return;
-    setPurchases(purchases.filter(p => p.id !== deletePurchase.id));
+    if (!deletePurchase || !user) return;
+    const docRef = doc(firestore, 'users', user.uid, 'soyabinSeedPurchases', deletePurchase.id);
+    deleteDocumentNonBlocking(docRef);
     toast({ title: 'Purchase deleted', description: `Purchase from "${deletePurchase.sellerName}" has been deleted.` });
     setDeletePurchase(null);
   };
 
   const onSubmit = (values: SoyabinPurchaseFormValues) => {
+    if (!user) return;
     const totalAmount = values.weight * values.rate;
-    if (editingPurchase) {
-      const updatedPurchase: SoyabinPurchase = { ...editingPurchase, ...values, totalAmount };
-      setPurchases(purchases.map(p => (p.id === editingPurchase.id ? updatedPurchase : p)));
-      toast({ title: 'Purchase updated', description: `Purchase from "${values.sellerName}" has been updated.` });
-    } else {
-      const newPurchase: SoyabinPurchase = {
-        id: generateId(),
-        ...values,
-        totalAmount,
-      };
-      setPurchases([newPurchase, ...purchases]);
-      toast({ title: 'Purchase added', description: `Purchase from "${values.sellerName}" has been added.` });
-    }
+    const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'soyabinSeedPurchases')).id;
+    const purchaseData: SoyabinPurchase = {
+      id,
+      ...values,
+      totalAmount,
+    };
+    
+    const docRef = doc(firestore, 'users', user.uid, 'soyabinSeedPurchases', id);
+    setDocumentNonBlocking(docRef, purchaseData, { merge: true });
+    
+    toast({
+      title: editingPurchase ? 'Purchase updated' : 'Purchase added',
+      description: `Purchase from "${values.sellerName}" has been saved.`
+    });
+    
     form.reset();
     setIsFormOpen(false);
     setEditingPurchase(null);
@@ -222,7 +233,19 @@ export function SoyabinPurchasesClient({ data }: SoyabinPurchasesClientProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredPurchases.length > 0 ? (
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
+                      <TableCell className="text-center"><Skeleton className="h-6 w-16 mx-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : filteredPurchases.length > 0 ? (
                   filteredPurchases.map(purchase => (
                     <TableRow key={purchase.id}>
                       <TableCell className="font-medium">{purchase.sellerName}</TableCell>
@@ -246,7 +269,7 @@ export function SoyabinPurchasesClient({ data }: SoyabinPurchasesClientProps) {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No results found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="h-24 text-center">No soyabin purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

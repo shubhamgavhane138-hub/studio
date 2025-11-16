@@ -3,12 +3,13 @@
 import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Loader2 } from 'lucide-react';
+import { collection, doc } from 'firebase/firestore';
 
-import type { Expense } from '@/lib/types';
+import type { OtherExpense } from '@/lib/types';
 import { expenseSchema, type ExpenseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { generateId } from '@/lib/data';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
   DialogClose,
 } from '@/components/ui/dialog';
@@ -56,63 +56,77 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { Skeleton } from '@/components/ui/skeleton';
 
-interface ExpensesClientProps {
-  data: Expense[];
-}
-
-export function ExpensesClient({ data }: ExpensesClientProps) {
+export function ExpensesClient() {
   const { toast } = useToast();
-  const [expenses, setExpenses] = useState<Expense[]>(data);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const expensesQuery = useMemoFirebase(
+    () => user ? collection(firestore, 'users', user.uid, 'otherExpenses') : null,
+    [firestore, user]
+  );
+  const { data: expenses, isLoading } = useCollection<OtherExpense>(expensesQuery);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [deleteExpense, setDeleteExpense] = useState<Expense | null>(null);
+  const [editingExpense, setEditingExpense] = useState<OtherExpense | null>(null);
+  const [deleteExpense, setDeleteExpense] = useState<OtherExpense | null>(null);
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
-      name: '',
+      expenseName: '',
       date: new Date().toISOString().split('T')[0],
       amount: 0,
     },
   });
 
   const filteredExpenses = useMemo(() => {
+    if (!expenses) return [];
     return expenses.filter(expense =>
-      expense.name.toLowerCase().includes(searchTerm.toLowerCase())
+      expense.expenseName.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [expenses, searchTerm]);
 
-  const handleEdit = (expense: Expense) => {
+  const handleEdit = (expense: OtherExpense) => {
     setEditingExpense(expense);
     form.reset({
-      ...expense,
+      expenseName: expense.expenseName,
       date: new Date(expense.date).toISOString().split('T')[0],
+      amount: expense.amount,
     });
     setIsFormOpen(true);
   };
 
   const handleDelete = () => {
-    if (!deleteExpense) return;
-    setExpenses(expenses.filter(s => s.id !== deleteExpense.id));
-    toast({ title: 'Expense deleted', description: `Expense "${deleteExpense.name}" has been deleted.` });
+    if (!deleteExpense || !user) return;
+    const docRef = doc(firestore, 'users', user.uid, 'otherExpenses', deleteExpense.id);
+    deleteDocumentNonBlocking(docRef);
+    toast({ title: 'Expense deleted', description: `Expense "${deleteExpense.expenseName}" has been deleted.` });
     setDeleteExpense(null);
   };
 
   const onSubmit = (values: ExpenseFormValues) => {
-    if (editingExpense) {
-      const updatedExpense: Expense = { ...editingExpense, ...values };
-      setExpenses(expenses.map(s => (s.id === editingExpense.id ? updatedExpense : s)));
-      toast({ title: 'Expense updated', description: `Expense "${values.name}" has been updated.` });
-    } else {
-      const newExpense: Expense = {
-        id: generateId(),
-        ...values,
-      };
-      setExpenses([newExpense, ...expenses]);
-      toast({ title: 'Expense added', description: `Expense "${values.name}" has been added.` });
-    }
+    if (!user) return;
+
+    const id = editingExpense ? editingExpense.id : doc(collection(firestore, 'users', user.uid, 'otherExpenses')).id;
+    const expenseData: OtherExpense = {
+      id,
+      expenseName: values.expenseName,
+      date: values.date,
+      amount: values.amount
+    };
+
+    const docRef = doc(firestore, 'users', user.uid, 'otherExpenses', id);
+    setDocumentNonBlocking(docRef, expenseData, { merge: true });
+
+    toast({
+      title: editingExpense ? 'Expense updated' : 'Expense added',
+      description: `Expense "${values.expenseName}" has been saved.`
+    });
+
     form.reset();
     setIsFormOpen(false);
     setEditingExpense(null);
@@ -121,7 +135,7 @@ export function ExpensesClient({ data }: ExpensesClientProps) {
   const openForm = () => {
     setEditingExpense(null);
     form.reset({
-      name: '',
+      expenseName: '',
       date: new Date().toISOString().split('T')[0],
       amount: 0,
     });
@@ -139,7 +153,7 @@ export function ExpensesClient({ data }: ExpensesClientProps) {
           Add Expense
         </Button>
       </PageHeader>
-      
+
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -149,7 +163,7 @@ export function ExpensesClient({ data }: ExpensesClientProps) {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="name"
+                name="expenseName"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Expense Name</FormLabel>
@@ -188,13 +202,13 @@ export function ExpensesClient({ data }: ExpensesClientProps) {
           </Form>
         </DialogContent>
       </Dialog>
-      
+
       <AlertDialog open={!!deleteExpense} onOpenChange={() => setDeleteExpense(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the expense record for "{deleteExpense?.name}".
+              This action cannot be undone. This will permanently delete the expense record for "{deleteExpense?.expenseName}".
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -225,10 +239,19 @@ export function ExpensesClient({ data }: ExpensesClientProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredExpenses.length > 0 ? (
+                {isLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : filteredExpenses.length > 0 ? (
                   filteredExpenses.map(expense => (
                     <TableRow key={expense.id}>
-                      <TableCell className="font-medium">{expense.name}</TableCell>
+                      <TableCell className="font-medium">{expense.expenseName}</TableCell>
                       <TableCell>{expense.date}</TableCell>
                       <TableCell className="text-right">{expense.amount.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">
@@ -244,7 +267,7 @@ export function ExpensesClient({ data }: ExpensesClientProps) {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={4} className="h-24 text-center">No results found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={4} className="h-24 text-center">No expenses found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
