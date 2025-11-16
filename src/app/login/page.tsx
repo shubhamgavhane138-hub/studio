@@ -24,9 +24,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useAuth, useUser } from '@/firebase';
-import {
-  initiateEmailSignIn,
-} from '@/firebase/non-blocking-login';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -65,11 +63,14 @@ export default function LoginPage() {
     setIsSubmitting(true);
     setAuthError(null);
     try {
-      await initiateEmailSignIn(auth, data.email, data.password);
+      await signInWithEmailAndPassword(auth, data.email, data.password);
       // The onAuthStateChanged listener in FirebaseProvider will handle the redirect
+      // after a successful login.
     } catch (error: any) {
       const errorMessage =
-        error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password'
+        error.code === 'auth/invalid-credential' || 
+        error.code === 'auth/user-not-found' || 
+        error.code === 'auth/wrong-password'
           ? 'Invalid email or password.'
           : 'An unexpected error occurred. Please try again.';
       setAuthError(errorMessage);
