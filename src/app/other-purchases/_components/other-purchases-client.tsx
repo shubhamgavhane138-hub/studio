@@ -211,7 +211,7 @@ export function OtherPurchasesClient() {
                   <TableHead>Seller</TableHead>
                   <TableHead>Mobile No.</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Amount (₹)</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -234,7 +234,7 @@ export function OtherPurchasesClient() {
                       <TableCell>{purchase.sellerName}</TableCell>
                       <TableCell>{purchase.sellerContact}</TableCell>
                       <TableCell>{purchase.date}</TableCell>
-                      <TableCell className="text-right">{purchase.amount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.amount)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>

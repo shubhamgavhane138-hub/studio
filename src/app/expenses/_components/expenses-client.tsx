@@ -234,7 +234,7 @@ export function ExpensesClient() {
                 <TableRow>
                   <TableHead>Expense Name</TableHead>
                   <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Amount (₹)</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -253,7 +253,7 @@ export function ExpensesClient() {
                     <TableRow key={expense.id}>
                       <TableCell className="font-medium">{expense.expenseName}</TableCell>
                       <TableCell>{expense.date}</TableCell>
-                      <TableCell className="text-right">{expense.amount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(expense.amount)}</TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>

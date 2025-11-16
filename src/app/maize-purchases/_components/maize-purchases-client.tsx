@@ -233,8 +233,8 @@ export function MaizePurchasesClient() {
                   <TableHead>Address</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Weight (kg)</TableHead>
-                  <TableHead className="text-right">Rate (₹)</TableHead>
-                  <TableHead className="text-right">Total Amount (₹)</TableHead>
+                  <TableHead className="text-right">Rate</TableHead>
+                  <TableHead className="text-right">Total Amount</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
@@ -260,8 +260,8 @@ export function MaizePurchasesClient() {
                       <TableCell>{purchase.address}</TableCell>
                       <TableCell>{purchase.date}</TableCell>
                       <TableCell className="text-right">{purchase.weight.toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{purchase.rate.toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold">{purchase.totalAmount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
+                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={purchase.paymentStatus === 'Paid' ? 'default' : purchase.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{purchase.paymentStatus}</Badge>
                       </TableCell>

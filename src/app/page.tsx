@@ -106,7 +106,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              ₹{totalSales.toLocaleString('en-IN')}
+              {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}
             </div>
             <p className="text-xs text-muted-foreground">
               Based on all silage sales
@@ -134,7 +134,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              ₹{totalExpenses.toLocaleString('en-IN')}
+              {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}
             </div>
             <p className="text-xs text-muted-foreground">
               Sum of all recorded expenses
@@ -160,11 +160,11 @@ export default function DashboardPage() {
                   tickFormatter={(value) => value.slice(0, 3)}
                 />
                 <YAxis
-                  tickFormatter={(value) => `₹${Number(value) / 1000}k`}
+                  tickFormatter={(value) => `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact' }).format(Number(value))}`}
                 />
                 <ChartTooltip
                   cursor={false}
-                  content={<ChartTooltipContent indicator="dot" />}
+                  content={<ChartTooltipContent indicator="dot" formatter={(value, name) => <span>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value))}</span>} />}
                 />
                 <Bar dataKey="sales" fill="var(--color-sales)" radius={4} />
                 <Bar dataKey="expenses" fill="var(--color-expenses)" radius={4} />
@@ -198,7 +198,7 @@ export default function DashboardPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      ₹{transaction.totalAmount.toLocaleString('en-IN')}
+                      {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(transaction.totalAmount)}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge

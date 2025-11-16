@@ -227,8 +227,8 @@ export function SoyabinSalesClient() {
                   <TableHead>Buyer Name</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Quantity (Bags)</TableHead>
-                  <TableHead className="text-right">Rate (₹)</TableHead>
-                  <TableHead className="text-right">Total Amount (₹)</TableHead>
+                  <TableHead className="text-right">Rate</TableHead>
+                  <TableHead className="text-right">Total Amount</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
@@ -252,8 +252,8 @@ export function SoyabinSalesClient() {
                       <TableCell className="font-medium">{sale.buyerName}</TableCell>
                       <TableCell>{sale.date}</TableCell>
                       <TableCell className="text-right">{sale.quantity.toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{sale.rate.toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold">{sale.totalAmount.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.rate)}</TableCell>
+                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.totalAmount)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={sale.paymentStatus === 'Paid' ? 'default' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
                       </TableCell>

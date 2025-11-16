@@ -251,9 +251,9 @@ export function SilageSalesClient() {
                   <TableHead>Mobile No.</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead className="text-right">Weight (kg)</TableHead>
-                  <TableHead className="text-right">Rate (₹)</TableHead>
-                  <TableHead className="text-right">Total (₹)</TableHead>
-                  <TableHead className="text-right">Paid (₹)</TableHead>
+                  <TableHead className="text-right">Rate</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Paid</TableHead>
                   <TableHead className="text-center">Status</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
@@ -282,9 +282,9 @@ export function SilageSalesClient() {
                       <TableCell>{sale.buyerContact}</TableCell>
                       <TableCell>{sale.date}</TableCell>
                       <TableCell className="text-right">{sale.weight.toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{sale.rate.toFixed(2)}</TableCell>
-                      <TableCell className="text-right font-semibold">{sale.totalAmount.toLocaleString('en-IN')}</TableCell>
-                      <TableCell className="text-right">{sale.paidAmount?.toLocaleString('en-IN')}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.rate)}</TableCell>
+                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.totalAmount)}</TableCell>
+                      <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.paidAmount || 0)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={sale.paymentStatus === 'Paid' ? 'default' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
                       </TableCell>
