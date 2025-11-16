@@ -15,6 +15,7 @@ import {
   Loader2,
   ChevronDown,
   BrainCircuit,
+  MessageCircle,
 } from 'lucide-react';
 
 import {
@@ -196,6 +197,14 @@ export function AppSidebar() {
                 </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname === '/ai-chat'}>
+              <Link href="/ai-chat">
+                  <MessageCircle />
+                  <span>Chat with AI</span>
+              </Link>
+              </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
