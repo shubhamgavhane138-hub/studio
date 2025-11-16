@@ -3,14 +3,15 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle, Download, FileText } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Download, FileText, Loader2, UploadCloud } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 import type { SilageSale, PaymentStatus } from '@/lib/types';
 import { silageSaleSchema, type SilageSaleFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useStorage, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 
 
 import { PageHeader } from '@/components/page-header';
@@ -53,6 +54,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -73,6 +75,7 @@ export function SilageSalesClient() {
   const { toast } = useToast();
   const { user } = useUser();
   const firestore = useFirestore();
+  const storage = useStorage();
 
   const salesQuery = useMemoFirebase(
     () => user ? collection(firestore, 'users', user.uid, 'silageSales') : null,
@@ -85,6 +88,7 @@ export function SilageSalesClient() {
   const [editingSale, setEditingSale] = useState<SilageSale | null>(null);
   const [deleteSale, setDeleteSale] = useState<SilageSale | null>(null);
   const [totalAmount, setTotalAmount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
 
   const form = useForm<SilageSaleFormValues>({
     resolver: zodResolver(silageSaleSchema),
@@ -98,11 +102,13 @@ export function SilageSalesClient() {
       rate: 0,
       paymentStatus: 'Pending',
       paidAmount: 0,
+      invoicePdfUrl: '',
     },
   });
 
   const watchWeight = useWatch({ control: form.control, name: 'weight' });
   const watchRate = useWatch({ control: form.control, name: 'rate' });
+  const invoicePdfFile = useWatch({ control: form.control, name: 'invoicePdfFile' });
 
   useEffect(() => {
     const weight = parseFloat(watchWeight as any) || 0;
@@ -122,6 +128,7 @@ export function SilageSalesClient() {
     form.reset({
       ...sale,
       date: format(new Date(sale.date), 'yyyy-MM-dd'),
+      invoicePdfFile: undefined, // Clear file input on edit
     });
     setTotalAmount(sale.totalAmount);
     setIsFormOpen(true);
@@ -148,16 +155,55 @@ export function SilageSalesClient() {
     toast({ title: 'Sale deleted', description: `Sale to "${deleteSale.buyerName}" has been deleted.` });
     setDeleteSale(null);
   };
+  
+  const handleFileUpload = async (file: File): Promise<string | undefined> => {
+      if (!user) return;
+      setIsUploading(true);
+      const storageRef = ref(storage, `users/${user.uid}/invoices/${Date.now()}_${file.name}`);
+      try {
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadUrl = await getDownloadURL(snapshot.ref);
+        toast({ title: 'Upload successful', description: 'Invoice PDF has been uploaded.' });
+        return downloadUrl;
+      } catch (error) {
+        console.error("File upload error:", error);
+        toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
+        return undefined;
+      } finally {
+        setIsUploading(false);
+      }
+  };
 
-  const onSubmit = (values: SilageSaleFormValues) => {
+  const onSubmit = async (values: SilageSaleFormValues) => {
     if (!user) return;
+    
+    let pdfUrl = editingSale?.invoicePdfUrl || '';
+
+    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
+        const uploadedUrl = await handleFileUpload(values.invoicePdfFile[0]);
+        if (uploadedUrl) {
+            pdfUrl = uploadedUrl;
+        } else {
+            // Stop submission if upload fails
+            return;
+        }
+    }
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
     const saleData: SilageSale = {
       id,
-      ...values,
+      buyerName: values.buyerName,
+      buyerContact: values.buyerContact,
+      address: values.address,
+      invoiceNo: values.invoiceNo,
+      date: values.date,
+      weight: values.weight,
+      rate: values.rate,
+      paymentStatus: values.paymentStatus,
+      paidAmount: values.paidAmount,
       totalAmount: finalTotalAmount,
+      invoicePdfUrl: pdfUrl,
     };
     
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
@@ -194,6 +240,7 @@ export function SilageSalesClient() {
   };
   
   const paymentStatusOptions: PaymentStatus[] = ['Pending', 'Paid', 'Partial'];
+  const fileRef = form.register('invoicePdfFile');
 
   return (
     <>
@@ -263,9 +310,29 @@ export function SilageSalesClient() {
                 />
               </div>
 
+               <FormField
+                control={form.control}
+                name="invoicePdfFile"
+                render={({ field }) => (
+                    <FormItem className="col-span-2">
+                        <FormLabel>Invoice PDF</FormLabel>
+                        <FormControl>
+                            <div className="relative">
+                                <Input type="file" accept="application/pdf" {...fileRef} className="pr-12" />
+                                <UploadCloud className="absolute right-3 top-2.5 h-5 w-5 text-muted-foreground" />
+                            </div>
+                        </FormControl>
+                        <FormDescription>
+                            {invoicePdfFile?.[0]?.name || (editingSale?.invoicePdfUrl && <a href={editingSale.invoicePdfUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-500 underline">View current invoice</a>)}
+                        </FormDescription>
+                        <FormMessage />
+                    </FormItem>
+                )}
+                />
+
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
-                <Button type="submit">{editingSale ? 'Save Changes' : 'Add Sale'}</Button>
+                <Button type="submit" disabled={isUploading}>{isUploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</> : editingSale ? 'Save Changes' : 'Add Sale'}</Button>
               </DialogFooter>
             </form>
           </Form>
@@ -340,8 +407,10 @@ export function SilageSalesClient() {
                         <Badge variant={sale.paymentStatus === 'Paid' ? 'success' : sale.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{sale.paymentStatus}</Badge>
                       </TableCell>
                       <TableCell>
-                          <Button variant="ghost" size="icon">
-                              <FileText className="h-4 w-4" />
+                          <Button variant="ghost" size="icon" asChild disabled={!sale.invoicePdfUrl}>
+                              <a href={sale.invoicePdfUrl} target="_blank" rel="noopener noreferrer">
+                                <FileText className="h-4 w-4" />
+                              </a>
                           </Button>
                       </TableCell>
                       <TableCell className="text-right">
@@ -367,5 +436,3 @@ export function SilageSalesClient() {
     </>
   );
 }
-
-    

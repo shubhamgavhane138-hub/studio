@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "ActivityLog": {
@@ -84,6 +85,11 @@
         "totalAmount": {
           "type": "number",
           "description": "The total amount for the sale."
+        },
+        "invoicePdfUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the uploaded invoice PDF in Firebase Storage."
         }
       },
       "required": [

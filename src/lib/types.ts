@@ -12,6 +12,7 @@ export interface SilageSale {
   paymentStatus: PaymentStatus;
   totalAmount: number;
   paidAmount?: number;
+  invoicePdfUrl?: string; // URL to the uploaded invoice in Firebase Storage
 }
 
 export interface Purchase {
