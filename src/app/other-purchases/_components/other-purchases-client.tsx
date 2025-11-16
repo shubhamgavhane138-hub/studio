@@ -7,7 +7,8 @@ import { MoreHorizontal, PlusCircle, Download, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import Link from 'next/link';
-import Papa from 'papaparse';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 
 import type { Purchase } from '@/lib/types';
 import { purchaseSchema, type PurchaseFormValues } from './form-schema';
@@ -170,7 +171,7 @@ export function OtherPurchasesClient() {
   };
   
   const handleDownload = () => {
-    if (!filteredPurchases) {
+    if (!filteredPurchases || filteredPurchases.length === 0) {
         toast({
             variant: 'destructive',
             title: 'No data available',
@@ -179,26 +180,29 @@ export function OtherPurchasesClient() {
         return;
     }
 
-    const csvData = Papa.unparse(filteredPurchases.map(purchase => ({
-        'ID': purchase.id,
-        'Seller Name': purchase.sellerName,
-        'Mobile No.': purchase.sellerContact,
-        'Product': purchase.product,
-        'Date': new Date(purchase.date).toLocaleDateString('en-IN'),
-        'Amount': purchase.amount,
-    })));
+    const doc = new jsPDF();
+    const tableColumns = ["ID", "Seller Name", "Mobile No.", "Product", "Date", "Amount"];
+    const tableRows: (string | number)[][] = [];
 
-    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    if (link.href) {
-        URL.revokeObjectURL(link.href);
-    }
-    const url = URL.createObjectURL(blob);
-    link.href = url;
-    link.setAttribute('download', `general-purchases-${format(new Date(), 'yyyy-MM-dd')}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    filteredPurchases.forEach(purchase => {
+        const purchaseData = [
+            purchase.id.substring(0, 8),
+            purchase.sellerName,
+            purchase.sellerContact || '-',
+            purchase.product,
+            new Date(purchase.date).toLocaleDateString('en-IN'),
+            new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.amount),
+        ];
+        tableRows.push(purchaseData);
+    });
+
+    doc.autoTable({
+      head: [tableColumns],
+      body: tableRows,
+      startY: 20,
+    });
+    doc.text("General Purchases Report", 14, 15);
+    doc.save(`general-purchases-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   }
 
   return (

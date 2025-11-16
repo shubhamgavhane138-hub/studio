@@ -8,7 +8,9 @@ import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Link from 'next/link';
-import Papa from 'papaparse';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+
 
 import type { MaizePurchase, PaymentStatus } from '@/lib/types';
 import { maizePurchaseSchema, type MaizePurchaseFormValues } from './form-schema';
@@ -179,21 +181,38 @@ export function MaizePurchasesClient() {
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'maizePurchases')).id;
-    const purchaseData: Omit<MaizePurchase, 'billPdfUrl'> & { billPdfUrl?: string } = {
-      id,
-      ...values,
-      totalAmount: finalTotalAmount,
-    };
     
+    const purchaseData: Omit<MaizePurchase, 'billPdfUrl' | 'id'> & { id?: string; billPdfUrl?: string } = {
+        ...values,
+        totalAmount: finalTotalAmount,
+    };
+    delete purchaseData.id;
+
+
     if (editingPurchase?.billPdfUrl && (!values.billPdfFile || values.billPdfFile.length === 0)) {
         purchaseData.billPdfUrl = editingPurchase.billPdfUrl;
     }
-
-    const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
-    setDocumentNonBlocking(docRef, purchaseData, { merge: true });
     
+    const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
+    // First, save the document without the URL.
+    await setDocumentNonBlocking(docRef, { ...purchaseData, id }, { merge: true });
+
     if (values.billPdfFile && values.billPdfFile.length > 0) {
-        handleFileUpload(values.billPdfFile[0], id);
+        const file = values.billPdfFile[0];
+        const storageRef = ref(storage, `users/${user.uid}/maize-bills/${id}_${file.name}`);
+        
+        toast({ title: 'Uploading PDF...', description: 'Your bill is being uploaded.' });
+        
+        uploadBytes(storageRef, file).then(snapshot => {
+            getDownloadURL(snapshot.ref).then(downloadUrl => {
+                const docToUpdateRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
+                updateDocumentNonBlocking(docToUpdateRef, { billPdfUrl: downloadUrl });
+                toast({ title: 'Upload successful!', description: 'Bill PDF has been linked.' });
+            });
+        }).catch(error => {
+            console.error("File upload error:", error);
+            toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the bill PDF.' });
+        });
     }
 
     const action = editingPurchase ? `Updated maize purchase from "${values.farmerName}".` : `Added a new maize purchase from "${values.farmerName}".`;
@@ -224,8 +243,8 @@ export function MaizePurchasesClient() {
     setIsFormOpen(true);
   };
   
-    const handleDownload = () => {
-    if (!filteredPurchases) {
+  const handleDownload = () => {
+    if (!filteredPurchases || filteredPurchases.length === 0) {
         toast({
             variant: 'destructive',
             title: 'No data available',
@@ -234,29 +253,31 @@ export function MaizePurchasesClient() {
         return;
     }
 
-    const csvData = Papa.unparse(filteredPurchases.map((purchase, index) => ({
-        'ID': index + 1,
-        'Farmer Name': purchase.farmerName,
-        'Date': new Date(purchase.date).toLocaleDateString('en-IN'),
-        'Address': purchase.address,
-        'Weight (kg)': purchase.weight,
-        'Rate': purchase.rate,
-        'Status': purchase.paymentStatus,
-        'Total Amount': purchase.totalAmount,
-        'Bill PDF URL': purchase.billPdfUrl
-    })));
+    const doc = new jsPDF();
+    const tableColumns = ["ID", "Farmer Name", "Date", "Address", "Weight (kg)", "Rate", "Status", "Total Amount"];
+    const tableRows: (string | number)[][] = [];
 
-    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    if (link.href) {
-        URL.revokeObjectURL(link.href);
-    }
-    const url = URL.createObjectURL(blob);
-    link.href = url;
-    link.setAttribute('download', `maize-purchases-${format(new Date(), 'yyyy-MM-dd')}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    filteredPurchases.forEach((purchase, index) => {
+        const purchaseData = [
+            index + 1,
+            purchase.farmerName,
+            new Date(purchase.date).toLocaleDateString('en-IN'),
+            purchase.address || '-',
+            purchase.weight,
+            new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate),
+            purchase.paymentStatus,
+            new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount),
+        ];
+        tableRows.push(purchaseData);
+    });
+
+    doc.autoTable({
+      head: [tableColumns],
+      body: tableRows,
+      startY: 20,
+    });
+    doc.text("Maize Purchases Report", 14, 15);
+    doc.save(`maize-purchases-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   }
   
   const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];

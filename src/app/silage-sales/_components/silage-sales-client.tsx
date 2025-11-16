@@ -7,7 +7,9 @@ import { MoreHorizontal, PlusCircle, Download, FileText, Loader2, UploadCloud } 
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import Papa from 'papaparse';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+
 
 import type { SilageSale, PaymentStatus } from '@/lib/types';
 import { silageSaleSchema, type SilageSaleFormValues } from './form-schema';
@@ -182,18 +184,17 @@ export function SilageSalesClient() {
     const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
     
-    const saleData: Omit<SilageSale, 'invoicePdfUrl'> & { invoicePdfUrl?: string } = {
-      id,
-      buyerName: values.buyerName,
-      buyerContact: values.buyerContact,
-      address: values.address,
-      invoiceNo: values.invoiceNo,
-      date: values.date,
-      weight: values.weight,
-      rate: values.rate,
-      paymentStatus: values.paymentStatus,
-      paidAmount: values.paidAmount,
-      totalAmount: finalTotalAmount,
+    const saleData: Omit<SilageSale, 'invoicePdfUrl' | 'id'> & { id?: string; invoicePdfUrl?: string } = {
+        buyerName: values.buyerName,
+        buyerContact: values.buyerContact,
+        address: values.address,
+        invoiceNo: values.invoiceNo,
+        date: values.date,
+        weight: values.weight,
+        rate: values.rate,
+        paymentStatus: values.paymentStatus,
+        paidAmount: values.paidAmount,
+        totalAmount: finalTotalAmount,
     };
     
     if (editingSale?.invoicePdfUrl && (!values.invoicePdfFile || values.invoicePdfFile.length === 0)) {
@@ -201,10 +202,24 @@ export function SilageSalesClient() {
     }
     
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
-    setDocumentNonBlocking(docRef, saleData, { merge: true });
+    await setDocumentNonBlocking(docRef, { ...saleData, id }, { merge: true });
 
     if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
-        handleFileUpload(values.invoicePdfFile[0], id);
+        const file = values.invoicePdfFile[0];
+        const storageRef = ref(storage, `users/${user.uid}/invoices/${id}_${file.name}`);
+        
+        toast({ title: 'Uploading PDF...', description: 'Your invoice is being uploaded.' });
+        
+        uploadBytes(storageRef, file).then(snapshot => {
+            getDownloadURL(snapshot.ref).then(downloadUrl => {
+                const docToUpdateRef = doc(firestore, 'users', user.uid, 'silageSales', id);
+                updateDocumentNonBlocking(docToUpdateRef, { invoicePdfUrl: downloadUrl });
+                toast({ title: 'Upload successful!', description: 'Invoice PDF has been linked.' });
+            });
+        }).catch(error => {
+            console.error("File upload error:", error);
+            toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
+        });
     }
     
     const action = editingSale ? `Updated silage sale for "${values.buyerName}".` : `Created a new silage sale for "${values.buyerName}".`;
@@ -239,7 +254,7 @@ export function SilageSalesClient() {
   };
   
   const handleDownload = () => {
-    if (!filteredSales) {
+    if (!filteredSales || filteredSales.length === 0) {
         toast({
             variant: 'destructive',
             title: 'No data available',
@@ -247,32 +262,32 @@ export function SilageSalesClient() {
         });
         return;
     }
+    
+    const doc = new jsPDF();
+    const tableColumns = ["Inv No.", "Buyer Name", "Date", "Weight (kg)", "Rate", "Total", "Paid", "Status"];
+    const tableRows: (string | number)[][] = [];
 
-    const csvData = Papa.unparse(filteredSales.map(sale => ({
-        'Invoice No.': sale.invoiceNo,
-        'Buyer Name': sale.buyerName,
-        'Address': sale.address,
-        'Mobile No.': sale.buyerContact,
-        'Date': new Date(sale.date).toLocaleDateString('en-IN'),
-        'Weight (kg)': sale.weight,
-        'Rate': sale.rate,
-        'Total Amount': sale.totalAmount,
-        'Paid Amount': sale.paidAmount || 0,
-        'Payment Status': sale.paymentStatus,
-        'Invoice PDF URL': sale.invoicePdfUrl
-    })));
+    filteredSales.forEach(sale => {
+        const saleData = [
+            sale.invoiceNo || '-',
+            sale.buyerName,
+            new Date(sale.date).toLocaleDateString('en-IN'),
+            sale.weight,
+            new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.rate),
+            new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.totalAmount),
+            new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(sale.paidAmount || 0),
+            sale.paymentStatus
+        ];
+        tableRows.push(saleData);
+    });
 
-    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    if (link.href) {
-        URL.revokeObjectURL(link.href);
-    }
-    const url = URL.createObjectURL(blob);
-    link.href = url;
-    link.setAttribute('download', `silage-sales-${format(new Date(), 'yyyy-MM-dd')}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    doc.autoTable({
+      head: [tableColumns],
+      body: tableRows,
+      startY: 20,
+    });
+    doc.text("Silage Sales Report", 14, 15);
+    doc.save(`silage-sales-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   }
   
   const paymentStatusOptions: PaymentStatus[] = ['Pending', 'Paid', 'Partial'];
