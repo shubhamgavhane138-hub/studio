@@ -184,9 +184,9 @@ export function OtherPurchasesClient() {
     const tableColumns = ["ID", "Seller Name", "Mobile No.", "Product", "Date", "Amount"];
     const tableRows: (string | number)[][] = [];
 
-    filteredPurchases.forEach(purchase => {
+    filteredPurchases.forEach((purchase, index) => {
         const purchaseData = [
-            purchase.id.substring(0, 8),
+            index + 1,
             purchase.sellerName,
             purchase.sellerContact || '-',
             purchase.product,
@@ -309,9 +309,9 @@ export function OtherPurchasesClient() {
                     </TableRow>
                   ))
                 ) : filteredPurchases.length > 0 ? (
-                  filteredPurchases.map(purchase => (
+                  filteredPurchases.map((purchase, index) => (
                     <TableRow key={purchase.id}>
-                      <TableCell className="font-mono text-xs">{purchase.id.substring(0,8)}</TableCell>
+                      <TableCell>{index + 1}</TableCell>
                       <TableCell className="font-medium">{purchase.sellerName}</TableCell>
                       <TableCell>{purchase.sellerContact}</TableCell>
                       <TableCell>{purchase.product}</TableCell>

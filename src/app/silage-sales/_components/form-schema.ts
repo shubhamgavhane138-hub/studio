@@ -26,6 +26,23 @@ export const silageSaleSchema = z.object({
       (files) => !files || files.length === 0 || ACCEPTED_FILE_TYPES.includes(files[0].type),
       'Only .pdf files are accepted.'
     ),
+}).superRefine((data, ctx) => {
+    if (data.paymentStatus === 'Partial' || data.paymentStatus === 'Paid') {
+        if (data.paidAmount === undefined || data.paidAmount === null || isNaN(data.paidAmount)) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Paid amount is required for Partial or Paid status.',
+                path: ['paidAmount'],
+            });
+        } else if(data.paidAmount <= 0) {
+             ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Paid amount must be greater than zero.',
+                path: ['paidAmount'],
+            });
+        }
+    }
 });
+
 
 export type SilageSaleFormValues = z.infer<typeof silageSaleSchema>;

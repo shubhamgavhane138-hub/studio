@@ -9,8 +9,8 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
-import type { SilageSale, MaizePurchase, SoyabinPurchase, SoyabinSale, Purchase, OtherExpense } from '@/lib/types';
+import { z } from 'zod';
+import type { SilageSale, MaizePurchase, SoyabinSeedPurchase, SoyabinSeedSale, Purchase, OtherExpense } from '@/lib/types';
 
 
 const SilageSaleSchema = z.object({
@@ -34,7 +34,7 @@ const MaizePurchaseSchema = z.object({
     totalAmount: z.number(),
 });
 
-const SoyabinPurchaseSchema = z.object({
+const SoyabinSeedPurchaseSchema = z.object({
     id: z.string(),
     sellerName: z.string(),
     date: z.string(),
@@ -44,7 +44,7 @@ const SoyabinPurchaseSchema = z.object({
     totalAmount: z.number(),
 });
 
-const SoyabinSaleSchema = z.object({
+const SoyabinSeedSaleSchema = z.object({
     id: z.string(),
     buyerName: z.string(),
     date: z.string(),
@@ -74,8 +74,8 @@ const AgentInputSchema = z.object({
   query: z.string().describe('The user\'s question about their farming data.'),
   silageSales: z.array(SilageSaleSchema).describe('All silage sales data.'),
   maizePurchases: z.array(MaizePurchaseSchema).describe('All maize purchases data.'),
-  soyabinPurchases: z.array(SoyabinPurchaseSchema).describe('All soyabin seed purchases data.'),
-  soyabinSales: z.array(SoyabinSaleSchema).describe('All soyabin seed sales data.'),
+  soyabinPurchases: z.array(SoyabinSeedPurchaseSchema).describe('All soyabin seed purchases data.'),
+  soyabinSales: z.array(SoyabinSeedSaleSchema).describe('All soyabin seed sales data.'),
   generalPurchases: z.array(GeneralPurchaseSchema).describe('All general purchases data.'),
   otherExpenses: z.array(OtherExpenseSchema).describe('All other operational expenses.'),
 });
