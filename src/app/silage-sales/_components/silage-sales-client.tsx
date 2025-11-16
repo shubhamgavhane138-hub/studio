@@ -98,10 +98,10 @@ export function SilageSalesClient() {
       address: '',
       invoiceNo: '',
       date: new Date().toISOString().split('T')[0],
-      weight: 0,
-      rate: 0,
+      weight: '' as any,
+      rate: '' as any,
       paymentStatus: 'Pending',
-      paidAmount: 0,
+      paidAmount: '' as any,
       invoicePdfUrl: '',
     },
   });
@@ -230,10 +230,10 @@ export function SilageSalesClient() {
       address: '',
       invoiceNo: '',
       date: new Date().toISOString().split('T')[0],
-      weight: 0,
-      rate: 0,
+      weight: '' as any,
+      rate: '' as any,
       paymentStatus: 'Pending',
-      paidAmount: 0,
+      paidAmount: '' as any,
     });
     setTotalAmount(0);
     setIsFormOpen(true);

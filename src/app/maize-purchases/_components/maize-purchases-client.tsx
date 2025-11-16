@@ -90,8 +90,8 @@ export function MaizePurchasesClient() {
       farmerName: '',
       address: '',
       date: new Date().toISOString().split('T')[0],
-      weight: 0,
-      rate: 0,
+      weight: '' as any,
+      rate: '' as any,
       paymentStatus: 'Pending',
     },
   });
@@ -177,8 +177,8 @@ export function MaizePurchasesClient() {
       farmerName: '',
       address: '',
       date: new Date().toISOString().split('T')[0],
-      weight: 0,
-      rate: 0,
+      weight: '' as any,
+      rate: '' as any,
       paymentStatus: 'Pending',
     });
     setTotalAmount(0);

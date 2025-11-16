@@ -83,8 +83,8 @@ export function OtherPurchasesClient() {
       sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
-      quantity: 0,
-      rate: 0,
+      quantity: '' as any,
+      rate: '' as any,
     },
   });
 
@@ -171,8 +171,8 @@ export function OtherPurchasesClient() {
       sellerContact: '',
       date: new Date().toISOString().split('T')[0],
       product: '',
-      quantity: 0,
-      rate: 0,
+      quantity: '' as any,
+      rate: '' as any,
     });
     setTotalAmount(0);
     setIsFormOpen(true);

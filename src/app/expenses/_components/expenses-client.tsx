@@ -79,7 +79,7 @@ export function ExpensesClient() {
     defaultValues: {
       expenseName: '',
       date: new Date().toISOString().split('T')[0],
-      amount: 0,
+      amount: '' as any,
     },
   });
 
@@ -154,7 +154,7 @@ export function ExpensesClient() {
     form.reset({
       expenseName: '',
       date: new Date().toISOString().split('T')[0],
-      amount: 0,
+      amount: '' as any,
     });
     setIsFormOpen(true);
   };

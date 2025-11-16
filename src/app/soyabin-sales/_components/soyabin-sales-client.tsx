@@ -89,8 +89,8 @@ export function SoyabinSalesClient() {
     defaultValues: {
       buyerName: '',
       date: new Date().toISOString().split('T')[0],
-      quantity: 0,
-      rate: 0,
+      quantity: '' as any,
+      rate: '' as any,
       paymentStatus: 'Pending',
     },
   });
@@ -175,8 +175,8 @@ export function SoyabinSalesClient() {
     form.reset({
       buyerName: '',
       date: new Date().toISOString().split('T')[0],
-      quantity: 0,
-      rate: 0,
+      quantity: '' as any,
+      rate: '' as any,
       paymentStatus: 'Pending',
     });
     setTotalAmount(0);
