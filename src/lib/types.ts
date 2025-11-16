@@ -33,6 +33,7 @@ export interface MaizePurchase {
   rate: number; // per kg
   paymentStatus: PaymentStatus;
   totalAmount: number;
+  billPdfUrl?: string;
 }
 
 export interface OtherExpense {

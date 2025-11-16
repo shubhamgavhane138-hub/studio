@@ -178,6 +178,11 @@
         "totalAmount": {
           "type": "number",
           "description": "The total amount for the purchase."
+        },
+        "billPdfUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL of the uploaded bill PDF in Firebase Storage."
         }
       },
       "required": [

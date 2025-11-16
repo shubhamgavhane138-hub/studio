@@ -3,19 +3,21 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Download, ArrowLeft, Loader2, FileText, UploadCloud } from 'lucide-react';
 import { format } from 'date-fns';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import Link from 'next/link';
 
 import type { MaizePurchase, PaymentStatus } from '@/lib/types';
 import { maizePurchaseSchema, type MaizePurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking, useStorage } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -52,6 +54,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -66,11 +69,13 @@ import {
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DateFilter } from '@/components/date-filter';
 
 export function MaizePurchasesClient() {
   const { toast } = useToast();
   const { user } = useUser();
   const firestore = useFirestore();
+  const storage = useStorage();
 
   const purchasesQuery = useMemoFirebase(
     () => user ? collection(firestore, 'users', user.uid, 'maizePurchases') : null,
@@ -83,6 +88,8 @@ export function MaizePurchasesClient() {
   const [editingPurchase, setEditingPurchase] = useState<MaizePurchase | null>(null);
   const [deletePurchase, setDeletePurchase] = useState<MaizePurchase | null>(null);
   const [totalAmount, setTotalAmount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+
 
   const form = useForm<MaizePurchaseFormValues>({
     resolver: zodResolver(maizePurchaseSchema),
@@ -98,6 +105,8 @@ export function MaizePurchasesClient() {
 
   const watchWeight = useWatch({ control: form.control, name: 'weight' });
   const watchRate = useWatch({ control: form.control, name: 'rate' });
+  const billPdfFile = useWatch({ control: form.control, name: 'billPdfFile' });
+
 
   useEffect(() => {
     const weight = parseFloat(watchWeight as any) || 0;
@@ -130,9 +139,28 @@ export function MaizePurchasesClient() {
     form.reset({
       ...purchase,
       date: format(new Date(purchase.date), 'yyyy-MM-dd'),
+      billPdfFile: undefined,
     });
     setTotalAmount(purchase.totalAmount);
     setIsFormOpen(true);
+  };
+  
+   const handleFileUpload = async (file: File): Promise<string | undefined> => {
+      if (!user) return;
+      setIsUploading(true);
+      const storageRef = ref(storage, `users/${user.uid}/maize-bills/${Date.now()}_${file.name}`);
+      try {
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadUrl = await getDownloadURL(snapshot.ref);
+        toast({ title: 'Upload successful', description: 'Bill PDF has been uploaded.' });
+        return downloadUrl;
+      } catch (error) {
+        console.error("File upload error:", error);
+        toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the bill PDF.' });
+        return undefined;
+      } finally {
+        setIsUploading(false);
+      }
   };
 
   const handleDelete = () => {
@@ -144,8 +172,19 @@ export function MaizePurchasesClient() {
     setDeletePurchase(null);
   };
 
-  const onSubmit = (values: MaizePurchaseFormValues) => {
+  const onSubmit = async (values: MaizePurchaseFormValues) => {
     if (!user) return;
+
+    let pdfUrl = editingPurchase?.billPdfUrl || '';
+
+    if (values.billPdfFile && values.billPdfFile.length > 0) {
+        const uploadedUrl = await handleFileUpload(values.billPdfFile[0]);
+        if (uploadedUrl) {
+            pdfUrl = uploadedUrl;
+        } else {
+            return;
+        }
+    }
 
     const finalTotalAmount = values.weight * values.rate;
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'maizePurchases')).id;
@@ -153,6 +192,7 @@ export function MaizePurchasesClient() {
       id,
       ...values,
       totalAmount: finalTotalAmount,
+      billPdfUrl: pdfUrl,
     };
     
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
@@ -186,17 +226,32 @@ export function MaizePurchasesClient() {
   };
   
   const paymentStatusOptions: PaymentStatus[] = ['Paid', 'Pending', 'Partial'];
+  const fileRef = form.register('billPdfFile');
 
   return (
     <>
-      <PageHeader
-        title="Maize Purchases"
-        description="Track maize purchases from farmers."
-      >
-        <Button onClick={openForm}>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Add Purchase
-        </Button>
+      <PageHeader>
+        <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" asChild>
+                <Link href="/">
+                    <ArrowLeft />
+                </Link>
+            </Button>
+            <div className="grid gap-1">
+                <h1 className="text-2xl font-headline font-bold md:text-3xl">Maize Purchase</h1>
+            </div>
+        </div>
+        <div className="flex items-center gap-2">
+            <DateFilter />
+            <Button variant="outline">
+                <Download className="mr-2 h-4 w-4" />
+                Download
+            </Button>
+            <Button onClick={openForm}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Purchase
+            </Button>
+        </div>
       </PageHeader>
       
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
@@ -238,9 +293,29 @@ export function MaizePurchasesClient() {
                   className="mt-2 bg-muted"
                 />
               </div>
+              <FormField
+                control={form.control}
+                name="billPdfFile"
+                render={({ field }) => (
+                    <FormItem className="col-span-2">
+                        <FormLabel>Bill PDF</FormLabel>
+                        <FormControl>
+                            <div className="relative">
+                                <Input type="file" accept="application/pdf" {...fileRef} className="pr-12" />
+                                <UploadCloud className="absolute right-3 top-2.5 h-5 w-5 text-muted-foreground" />
+                            </div>
+                        </FormControl>
+                        <FormDescription>
+                            {billPdfFile?.[0]?.name || (editingPurchase?.billPdfUrl && <a href={editingPurchase.billPdfUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-500 underline">View current bill</a>)}
+                        </FormDescription>
+                        <FormMessage />
+                    </FormItem>
+                )}
+                />
+
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
-                <Button type="submit">{editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
+                <Button type="submit" disabled={isUploading}>{isUploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</> : editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
               </DialogFooter>
             </form>
           </Form>
@@ -261,19 +336,25 @@ export function MaizePurchasesClient() {
       </AlertDialog>
 
       <Card>
+        <CardHeader>
+            <CardTitle>All Maize Purchases</CardTitle>
+            <CardDescription>Manage all maize purchases from farmers for the selected period.</CardDescription>
+        </CardHeader>
         <CardContent>
-          <div className="py-4"><Input placeholder="Search by farmer name..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="max-w-sm" /></div>
+          <div className="pb-4"><Input placeholder="Search by farmer name..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="max-w-sm" /></div>
           <div className="rounded-md border">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>ID</TableHead>
                   <TableHead>Farmer Name</TableHead>
-                  <TableHead>Address</TableHead>
                   <TableHead>Date</TableHead>
+                  <TableHead>Address</TableHead>
                   <TableHead className="text-right">Weight (kg)</TableHead>
                   <TableHead className="text-right">Rate</TableHead>
-                  <TableHead className="text-right">Total Amount</TableHead>
                   <TableHead className="text-center">Status</TableHead>
+                  <TableHead className="text-right">Total Amount</TableHead>
+                  <TableHead>Bill PDF</TableHead>
                   <TableHead><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -281,27 +362,37 @@ export function MaizePurchasesClient() {
                 {isLoading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-8" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-40" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-40" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-20 ml-auto" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
                       <TableCell className="text-center"><Skeleton className="h-6 w-16 mx-auto" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
                   ))
                 ) : filteredPurchases.length > 0 ? (
-                  filteredPurchases.map(purchase => (
+                  filteredPurchases.map((purchase, index) => (
                     <TableRow key={purchase.id}>
+                      <TableCell>{index + 1}</TableCell>
                       <TableCell className="font-medium">{purchase.farmerName}</TableCell>
-                      <TableCell>{purchase.address}</TableCell>
                       <TableCell>{new Date(purchase.date).toLocaleDateString('en-IN')}</TableCell>
+                      <TableCell>{purchase.address}</TableCell>
                       <TableCell className="text-right">{purchase.weight.toLocaleString('en-IN')}</TableCell>
                       <TableCell className="text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.rate)}</TableCell>
-                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
                       <TableCell className="text-center">
                         <Badge variant={purchase.paymentStatus === 'Paid' ? 'success' : purchase.paymentStatus === 'Pending' ? 'destructive' : 'secondary'} className="capitalize">{purchase.paymentStatus}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(purchase.totalAmount)}</TableCell>
+                      <TableCell>
+                          <Button variant="ghost" size="icon" asChild disabled={!purchase.billPdfUrl}>
+                              <a href={purchase.billPdfUrl} target="_blank" rel="noopener noreferrer">
+                                <FileText className="h-4 w-4" />
+                              </a>
+                          </Button>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
@@ -316,7 +407,7 @@ export function MaizePurchasesClient() {
                     </TableRow>
                   ))
                 ) : (
-                  <TableRow><TableCell colSpan={8} className="h-24 text-center">No maize purchases found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="h-24 text-center">No maize purchases found.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
