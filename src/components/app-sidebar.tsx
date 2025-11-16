@@ -6,14 +6,14 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   Sprout,
-  Tractor,
-  Package,
-  ShoppingCart,
+  Wheat,
   DollarSign,
-  BrainCircuit,
+  ShoppingCart,
+  Package,
   Leaf,
   LogOut,
   Loader2,
+  ChevronDown,
 } from 'lucide-react';
 
 import {
@@ -24,21 +24,34 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useAuth, useUser } from '@/firebase';
 import { Button } from './ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { useState } from 'react';
+import { cn } from '@/lib/utils';
 
-const navItems = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+const fpcItems = [
   { href: '/silage-sales', label: 'Silage Sales', icon: Sprout },
-  { href: '/soyabin-sales', label: 'Soyabin Sales', icon: Leaf },
-  { href: '/maize-purchases', label: 'Maize Purchases', icon: Tractor },
-  { href: '/soyabin-purchases', label: 'Soyabin Purchases', icon: Package },
-  { href: '/other-purchases', label: 'Other Purchases', icon: ShoppingCart },
-  { href: '/expenses', label: 'Expenses', icon: DollarSign },
-  { href: '/ai-analysis', label: 'AI Analysis', icon: BrainCircuit },
+  { href: '/maize-purchases', label: 'Maize Purchase', icon: Wheat },
+  { href: '/expenses', label: 'Other Expenses', icon: DollarSign },
+  { href: '/other-purchases', label: 'General Purchases', icon: ShoppingCart },
+];
+
+const soyabinItems = [
+  { href: '/soyabin-purchases', label: 'Soybean Purchase', icon: Package },
+  { href: '/soyabin-sales', label: 'Soybean Sales', icon: Sprout },
 ];
 
 export function AppSidebar() {
@@ -47,26 +60,26 @@ export function AppSidebar() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const userAvatar = PlaceHolderImages.find(img => img.id === 'user-avatar');
+  const [fpcOpen, setFpcOpen] = useState(true);
+  const [soyabinOpen, setSoyabinOpen] = useState(true);
 
   const handleLogout = async () => {
     await auth.signOut();
     router.push('/login');
   };
-  
+
+  const isSubItemActive = (items: { href: string }[]) => {
+    return items.some(item => pathname.startsWith(item.href));
+  };
+
   if (isUserLoading) {
     return (
-       <Sidebar>
+      <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-3 p-2">
-            <svg
-              className="h-8 w-8 text-accent"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path d="M12,2C17.52,2 22,6.48 22,12C22,17.52 17.52,22 12,22C6.48,22 2,17.52 2,12C2,6.48 6.48,2 12,2M12,4C7.58,4 4,7.58 4,12C4,16.42 7.58,20 12,20C16.42,20 20,16.42 20,12C20,7.58 16.42,4 12,4M12,6.5C14.2,6.5 16.12,7.74 17.2,9.5L15.71,10.29C14.93,9.05 13.54,8.5 12,8.5C10.46,8.5 9.07,9.05 8.29,10.29L6.8,9.5C7.88,7.74 9.8,6.5 12,6.5M12,11.5A2.5,2.5 0 0,1 14.5,14A2.5,2.5 0 0,1 12,16.5A2.5,2.5 0 0,1 9.5,14A2.5,2.5 0 0,1 12,11.5Z" />
-            </svg>
-            <h1 className="text-xl font-headline font-semibold text-sidebar-foreground">
-              Suryasakshi
+            <Leaf className="h-8 w-8 text-primary" />
+            <h1 className="text-xl font-semibold text-sidebar-foreground">
+              SURYASAKSHI
             </h1>
           </div>
         </SidebarHeader>
@@ -76,7 +89,7 @@ export function AppSidebar() {
           </div>
         </SidebarContent>
       </Sidebar>
-    )
+    );
   }
 
   if (!user) {
@@ -87,56 +100,130 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-3 p-2">
-          <svg
-            className="h-8 w-8 text-accent"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-          >
-            <path d="M12,2C17.52,2 22,6.48 22,12C22,17.52 17.52,22 12,22C6.48,22 2,17.52 2,12C2,6.48 6.48,2 12,2M12,4C7.58,4 4,7.58 4,12C4,16.42 7.58,20 12,20C16.42,20 20,16.42 20,12C20,7.58 16.42,4 12,4M12,6.5C14.2,6.5 16.12,7.74 17.2,9.5L15.71,10.29C14.93,9.05 13.54,8.5 12,8.5C10.46,8.5 9.07,9.05 8.29,10.29L6.8,9.5C7.88,7.74 9.8,6.5 12,6.5M12,11.5A2.5,2.5 0 0,1 14.5,14A2.5,2.5 0 0,1 12,16.5A2.5,2.5 0 0,1 9.5,14A2.5,2.5 0 0,1 12,11.5Z" />
-          </svg>
-          <h1 className="text-xl font-headline font-semibold text-sidebar-foreground">
-            Suryasakshi
+          <Leaf className="h-8 w-8 text-primary" />
+          <h1 className="text-xl font-semibold text-sidebar-foreground">
+            SURYASAKSHI
           </h1>
         </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {navItems.map((item) => (
-            <SidebarMenuItem key={item.href}>
-              <SidebarMenuButton
-                asChild
-                isActive={pathname === item.href}
-                tooltip={{ children: item.label }}
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={pathname === '/'}>
+              <Link href="/">
+                <LayoutDashboard />
+                <span>Dashboard</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <Collapsible open={fpcOpen} onOpenChange={setFpcOpen} className="w-full">
+            <CollapsibleTrigger className="w-full">
+              <div
+                className={cn(
+                  'flex w-full items-center justify-between rounded-md p-2 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  isSubItemActive(fpcItems) && 'text-sidebar-accent-foreground'
+                )}
               >
-                <Link href={item.href}>
-                  <item.icon />
-                  <span>{item.label}</span>
+                <span>SURYASAKSHI FPC</span>
+                <ChevronDown
+                  className={cn(
+                    'h-4 w-4 transition-transform',
+                    fpcOpen && 'rotate-180'
+                  )}
+                />
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarMenuSub>
+                {fpcItems.map(item => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuSubButton
+                      asChild
+                      isActive={pathname.startsWith(item.href)}
+                    >
+                      <Link href={item.href}>
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenuSub>
+            </CollapsibleContent>
+          </Collapsible>
+
+          <Collapsible open={soyabinOpen} onOpenChange={setSoyabinOpen} className="w-full">
+            <CollapsibleTrigger className="w-full">
+              <div
+                className={cn(
+                  'flex w-full items-center justify-between rounded-md p-2 text-sm font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  isSubItemActive(soyabinItems) && 'text-sidebar-accent-foreground'
+                )}
+              >
+                <span>SOYABIN SEED</span>
+                <ChevronDown
+                  className={cn(
+                    'h-4 w-4 transition-transform',
+                    soyabinOpen && 'rotate-180'
+                  )}
+                />
+              </div>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarMenuSub>
+                {soyabinItems.map(item => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuSubButton
+                      asChild
+                      isActive={pathname.startsWith(item.href)}
+                    >
+                      <Link href={item.href}>
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenuSub>
+            </CollapsibleContent>
+          </Collapsible>
+          
+           <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname === '/ai-analysis'}>
+                <Link href="/ai-analysis">
+                    <BrainCircuit />
+                    <span>AI Analysis</span>
                 </Link>
-              </SidebarMenuButton>
+                </SidebarMenuButton>
             </SidebarMenuItem>
-          ))}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
         <div className="flex items-center justify-between p-2">
-            <div className="flex items-center gap-3">
-                 <Avatar className="h-9 w-9">
-                    <AvatarImage
-                    src={user?.photoURL || userAvatar?.imageUrl}
-                    alt="User"
-                    data-ai-hint={userAvatar?.imageHint}
-                    />
-                    <AvatarFallback>{user?.email?.[0].toUpperCase()}</AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col">
-                    <span className="text-sm font-medium text-sidebar-foreground truncate">
-                    {user?.displayName || user?.email}
-                    </span>
-                </div>
+          <div className="flex items-center gap-3">
+            <Avatar className="h-9 w-9">
+              <AvatarImage
+                src={user?.photoURL || userAvatar?.imageUrl}
+                alt="User"
+                data-ai-hint={userAvatar?.imageHint}
+              />
+              <AvatarFallback>
+                {user?.email?.[0].toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex flex-col">
+              <span className="truncate text-sm font-medium text-sidebar-foreground">
+                {user?.displayName || user?.email}
+              </span>
             </div>
-            <Button variant="ghost" size="icon" onClick={handleLogout} className="text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent">
-                <LogOut className="h-5 w-5"/>
-            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleLogout}
+            className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          >
+            <LogOut className="h-5 w-5" />
+          </Button>
         </div>
       </SidebarFooter>
     </Sidebar>

@@ -1,6 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell } from 'recharts';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+} from '@/components/ui/chart';
 import {
   Card,
   CardContent,
@@ -8,133 +16,192 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { DollarSign, Package, Tractor, Scale, Sprout } from 'lucide-react';
+import { Sprout, Wheat, Tractor, ArrowUp } from 'lucide-react';
 import type { ChartConfig } from '@/components/ui/chart';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { SilageSale, OtherExpense } from '@/lib/types';
-import { subMonths, format, startOfMonth, endOfMonth } from 'date-fns';
+import type { SilageSale, OtherExpense, MaizePurchase } from '@/lib/types';
+import { subMonths, format, startOfMonth, endOfMonth, getMonth } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PageHeader } from '@/components/page-header';
 
-const chartConfig = {
-  sales: {
-    label: 'Sales',
+const silageChartConfig = {
+  weight: {
+    label: 'Weight (Tons)',
     color: 'hsl(var(--primary))',
   },
-  expenses: {
-    label: 'Expenses',
-    color: 'hsl(var(--destructive))',
+} satisfies ChartConfig;
+
+const productChartConfig = {
+  silage: {
+    label: 'Silage Sales',
+    color: 'hsl(var(--primary))',
   },
+  maize: {
+    label: 'Maize Purchase',
+    color: 'hsl(var(--secondary))',
+  }
 } satisfies ChartConfig;
 
 export default function DashboardPage() {
   const { user } = useUser();
   const firestore = useFirestore();
 
-  const silageSalesQuery = useMemoFirebase(
-    () => (user ? collection(firestore, 'users', user.uid, 'silageSales') : null),
-    [firestore, user]
-  );
+  const silageSalesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'silageSales') : null), [firestore, user]);
   const { data: silageSales, isLoading: silageSalesLoading } = useCollection<SilageSale>(silageSalesQuery);
+  
+  const maizePurchasesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'maizePurchases') : null), [firestore, user]);
+  const { data: maizePurchases, isLoading: maizePurchasesLoading } = useCollection<MaizePurchase>(maizePurchasesQuery);
 
-  const expensesQuery = useMemoFirebase(
-    () => (user ? collection(firestore, 'users', user.uid, 'otherExpenses') : null),
-    [firestore, user]
-  );
+  const expensesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'otherExpenses') : null), [firestore, user]);
   const { data: expenses, isLoading: expensesLoading } = useCollection<OtherExpense>(expensesQuery);
 
-  const totalSales = useMemo(() => silageSales?.reduce((acc, sale) => acc + sale.totalAmount, 0) || 0, [silageSales]);
-  const totalExpenses = useMemo(() => expenses?.reduce((acc, expense) => acc + expense.amount, 0) || 0, [expenses]);
-  const totalWeightSold = useMemo(() => silageSales?.reduce((acc, sale) => acc + sale.weight, 0) || 0, [silageSales]);
+  const { totalSales, totalWeightSold, salesChange } = useMemo(() => {
+    if (!silageSales) return { totalSales: 0, totalWeightSold: 0, salesChange: 0 };
+    const now = new Date();
+    const lastMonth = subMonths(now, 1);
+    const startOfThisMonth = startOfMonth(now);
+    const startOfLastMonth = startOfMonth(lastMonth);
+    const endOfLastMonth = endOfMonth(lastMonth);
 
-  const recentTransactions = useMemo(() => 
-    [...(silageSales || [])]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5),
-  [silageSales]);
+    let currentMonthSales = 0;
+    let lastMonthSales = 0;
+    let totalWeight = 0;
+    
+    silageSales.forEach(sale => {
+        const saleDate = new Date(sale.date);
+        if (saleDate >= startOfThisMonth) {
+            currentMonthSales += sale.totalAmount;
+        }
+        if (saleDate >= startOfLastMonth && saleDate <= endOfLastMonth) {
+            lastMonthSales += sale.totalAmount;
+        }
+        totalWeight += sale.weight;
+    });
 
-  const chartData = useMemo(() => {
-    const data: { month: string; sales: number; expenses: number }[] = [];
-    const today = new Date();
-    for (let i = 5; i >= 0; i--) {
-      const date = subMonths(today, i);
-      const monthLabel = format(date, 'MMMM');
-      const monthStart = startOfMonth(date);
-      const monthEnd = endOfMonth(date);
+    const change = lastMonthSales > 0 ? ((currentMonthSales - lastMonthSales) / lastMonthSales) * 100 : currentMonthSales > 0 ? 100 : 0;
 
-      const monthlySales = silageSales
-        ?.filter(sale => {
-          const saleDate = new Date(sale.date);
-          return saleDate >= monthStart && saleDate <= monthEnd;
-        })
-        .reduce((acc, sale) => acc + sale.totalAmount, 0) || 0;
+    return { 
+      totalSales: silageSales.reduce((acc, sale) => acc + sale.totalAmount, 0), 
+      totalWeightSold: totalWeight, 
+      salesChange: change 
+    };
+  }, [silageSales]);
 
-      const monthlyExpenses = expenses
-        ?.filter(expense => {
-          const expenseDate = new Date(expense.date);
-          return expenseDate >= monthStart && expenseDate <= monthEnd;
-        })
-        .reduce((acc, expense) => acc + expense.amount, 0) || 0;
+  const { totalMaizePurchase, totalMaizeWeight, maizeChange } = useMemo(() => {
+    if (!maizePurchases) return { totalMaizePurchase: 0, totalMaizeWeight: 0, maizeChange: 0 };
+    const now = new Date();
+    const lastMonth = subMonths(now, 1);
+    const startOfThisMonth = startOfMonth(now);
+    const startOfLastMonth = startOfMonth(lastMonth);
+    const endOfLastMonth = endOfMonth(lastMonth);
 
-      data.push({ month: monthLabel, sales: monthlySales, expenses: monthlyExpenses });
-    }
+    let currentMonthPurchases = 0;
+    let lastMonthPurchases = 0;
+
+    maizePurchases.forEach(purchase => {
+        const purchaseDate = new Date(purchase.date);
+        if (purchaseDate >= startOfThisMonth) {
+            currentMonthPurchases += purchase.totalAmount;
+        }
+        if (purchaseDate >= startOfLastMonth && purchaseDate <= endOfLastMonth) {
+            lastMonthPurchases += purchase.totalAmount;
+        }
+    });
+    
+    const change = lastMonthPurchases > 0 ? ((currentMonthPurchases - lastMonthPurchases) / lastMonthPurchases) * 100 : currentMonthPurchases > 0 ? 100 : 0;
+
+    return {
+        totalMaizePurchase: maizePurchases.reduce((acc, p) => acc + p.totalAmount, 0),
+        totalMaizeWeight: maizePurchases.reduce((acc, p) => acc + p.weight, 0),
+        maizeChange: change,
+    };
+  }, [maizePurchases]);
+
+  const { totalExpenses, expensesChange } = useMemo(() => {
+    if (!expenses) return { totalExpenses: 0, expensesChange: 0 };
+    const now = new Date();
+    const lastMonth = subMonths(now, 1);
+    const startOfThisMonth = startOfMonth(now);
+    const startOfLastMonth = startOfMonth(lastMonth);
+    const endOfLastMonth = endOfMonth(lastMonth);
+
+    let currentMonthExpenses = 0;
+    let lastMonthExpenses = 0;
+
+    expenses.forEach(expense => {
+        const expenseDate = new Date(expense.date);
+        if (expenseDate >= startOfThisMonth) {
+            currentMonthExpenses += expense.amount;
+        }
+        if (expenseDate >= startOfLastMonth && expenseDate <= endOfLastMonth) {
+            lastMonthExpenses += expense.amount;
+        }
+    });
+
+    const change = lastMonthExpenses > 0 ? ((currentMonthExpenses - lastMonthExpenses) / lastMonthExpenses) * 100 : currentMonthExpenses > 0 ? 100 : 0;
+
+    return { totalExpenses: expenses.reduce((acc, e) => acc + e.amount, 0), expensesChange: change };
+  }, [expenses]);
+
+
+  const silageChartData = useMemo(() => {
+    const data = Array.from({ length: 12 }, (_, i) => ({
+      month: format(new Date(0, i), 'MMM'),
+      weight: 0,
+    }));
+
+    silageSales?.forEach(sale => {
+      const month = getMonth(new Date(sale.date));
+      data[month].weight += sale.weight / 1000; // Convert to tons
+    });
+
     return data;
-  }, [silageSales, expenses]);
+  }, [silageSales]);
+  
+  const productChartData = useMemo(() => {
+    return [
+      { name: 'Silage Sales', value: totalSales, fill: 'var(--color-silage)' },
+      { name: 'Maize Purchase', value: totalMaizePurchase, fill: 'var(--color-maize)' },
+    ].filter(d => d.value > 0);
+  }, [totalSales, totalMaizePurchase]);
 
-  const isLoading = silageSalesLoading || expensesLoading;
+  const isLoading = silageSalesLoading || expensesLoading || maizePurchasesLoading;
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader title="Dashboard" />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Silage Sales</CardTitle>
+            <Sprout className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-                <Skeleton className="h-8 w-3/4" />
-            ) : (
-                <div className="text-2xl font-bold">
-                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}
-                </div>
+            {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}</div>}
+            {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalWeightSold.toLocaleString('en-IN')} kg</p>}
+            {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
+              <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                <ArrowUp className="h-4 w-4" />
+                <span>{salesChange.toFixed(1)}% from last month</span>
+              </div>
             )}
-            <p className="text-xs text-muted-foreground">
-              Based on all silage sales
-            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Silage Sold</CardTitle>
-            <Sprout className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Maize Purchase</CardTitle>
+            <Wheat className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             {isLoading ? (
-                <Skeleton className="h-8 w-1/2" />
-             ) : (
-                <div className="text-2xl font-bold">
-                {(totalWeightSold / 1000).toLocaleString('en-IN')} Tonnes
-                </div>
-             )}
-            <p className="text-xs text-muted-foreground">
-              Total weight of silage sold
-            </p>
+            {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalMaizePurchase)}</div>}
+            {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalMaizeWeight.toLocaleString('en-IN')} kg</p>}
+             {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
+              <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+                <ArrowUp className="h-4 w-4" />
+                <span>{maizeChange.toFixed(1)}% from last month</span>
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -143,24 +210,22 @@ export default function DashboardPage() {
             <Tractor className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-                <Skeleton className="h-8 w-3/4" />
-            ) : (
-                <div className="text-2xl font-bold">
-                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}
-                </div>
+            {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}</div>}
+            {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">Sum of all recorded expenses</p>}
+            {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
+              <div className="mt-2 flex items-center gap-1 text-xs text-red-600">
+                <ArrowUp className="h-4 w-4" />
+                <span>{expensesChange.toFixed(1)}% from last month</span>
+              </div>
             )}
-            <p className="text-xs text-muted-foreground">
-              Sum of all recorded expenses
-            </p>
           </CardContent>
         </Card>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <Card className="lg:col-span-4">
           <CardHeader>
-            <CardTitle>Overview</CardTitle>
-            <CardDescription>Monthly Sales vs Expenses</CardDescription>
+            <CardTitle>Silage Sales Overview</CardTitle>
+            <CardDescription>Weight (Tons) sold per month</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
             {isLoading ? (
@@ -168,25 +233,14 @@ export default function DashboardPage() {
                 <Skeleton className="h-full w-full" />
               </div>
             ) : (
-              <ChartContainer config={chartConfig} className="h-[300px] w-full">
-                <BarChart data={chartData} accessibilityLayer>
+              <ChartContainer config={silageChartConfig} className="h-[300px] w-full">
+                <BarChart data={silageChartData} accessibilityLayer>
                   <CartesianGrid vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    tickLine={false}
-                    tickMargin={10}
-                    axisLine={false}
-                    tickFormatter={(value) => value.slice(0, 3)}
-                  />
-                  <YAxis
-                    tickFormatter={(value) => `${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact' }).format(Number(value))}`}
-                  />
-                  <ChartTooltip
-                    cursor={false}
-                    content={<ChartTooltipContent indicator="dot" formatter={(value) => <span>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value))}</span>} />}
-                  />
-                  <Bar dataKey="sales" fill="var(--color-sales)" radius={4} />
-                  <Bar dataKey="expenses" fill="var(--color-expenses)" radius={4} />
+                  <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
+                  <YAxis tickFormatter={(value) => `${value} T`} />
+                  <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
+                  <Bar dataKey="weight" fill="var(--color-weight)" radius={4} />
+                  <ChartLegend content={<ChartLegendContent />} />
                 </BarChart>
               </ChartContainer>
             )}
@@ -194,67 +248,27 @@ export default function DashboardPage() {
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Recent Silage Sales</CardTitle>
-            <CardDescription>
-              Top 5 most recent silage sales.
-            </CardDescription>
+            <CardTitle>Sales by Product</CardTitle>
+            <CardDescription>Total sales amount distribution</CardDescription>
           </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Buyer</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                        <TableRow key={i}>
-                            <TableCell>
-                                <Skeleton className="h-5 w-24 mb-1" />
-                                <Skeleton className="h-4 w-20" />
-                            </TableCell>
-                            <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
-                            <TableCell className="text-right"><Skeleton className="h-6 w-14 ml-auto" /></TableCell>
-                        </TableRow>
-                    ))
-                ) : recentTransactions.length > 0 ? (
-                    recentTransactions.map((transaction) => (
-                    <TableRow key={transaction.id}>
-                        <TableCell>
-                        <div className="font-medium">{transaction.buyerName}</div>
-                        <div className="text-sm text-muted-foreground">
-                            {new Date(transaction.date).toLocaleDateString('en-IN')}
-                        </div>
-                        </TableCell>
-                        <TableCell className="text-right">
-                        {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(transaction.totalAmount)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                        <Badge
-                            variant={
-                            transaction.paymentStatus === 'Paid'
-                                ? 'default'
-                                : transaction.paymentStatus === 'Pending'
-                                ? 'destructive'
-                                : 'secondary'
-                            }
-                            className="capitalize"
-                        >
-                            {transaction.paymentStatus}
-                        </Badge>
-                        </TableCell>
-                    </TableRow>
-                    ))
-                ) : (
-                    <TableRow>
-                        <TableCell colSpan={3} className="h-24 text-center">No recent sales.</TableCell>
-                    </TableRow>
-                )}
-              </TableBody>
-            </Table>
+          <CardContent className="flex items-center justify-center">
+            {isLoading ? (
+              <div className="h-[300px] w-full flex items-center justify-center">
+                <Skeleton className="h-[250px] w-[250px] rounded-full" />
+              </div>
+            ) : (
+             <ChartContainer config={productChartConfig} className="mx-auto aspect-square h-[250px]">
+                <PieChart>
+                  <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                  <Pie data={productChartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5}>
+                    {productChartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                    ))}
+                  </Pie>
+                  <ChartLegend content={<ChartLegendContent nameKey="name" />} className="-translate-y-2 flex-wrap gap-2 [&>*]:basis-1/4 [&>*]:justify-center" />
+                </PieChart>
+              </ChartContainer>
+            )}
           </CardContent>
         </Card>
       </div>

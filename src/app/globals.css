@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    --background: 0 0% 98%; /* Very light gray */
+    --background: 240 5% 96%; /* Light gray */
     --foreground: 240 10% 3.9%;
     --card: 0 0% 100%; /* White */
     --card-foreground: 240 10% 3.9%;
@@ -26,13 +26,13 @@
     --radius: 0.5rem;
 
     /* Sidebar colors */
-    --sidebar-background: 240 10% 4%;
+    --sidebar-background: 222 47% 11%;
     --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 142.1 76.2% 36.3%;
     --sidebar-primary-foreground: 355.7 100% 97.3%;
-    --sidebar-accent: 240 10% 12%;
+    --sidebar-accent: 222 47% 15%;
     --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 240 10% 12%;
+    --sidebar-border: 222 47% 15%;
     --sidebar-ring: 142.1 76.2% 36.3%;
   }
 
@@ -58,7 +58,7 @@
     --ring: 142.1 76.2% 36.3%;
 
     /* Dark Sidebar colors */
-    --sidebar-background: 240 10% 4%;
+    --sidebar-background: 222 47% 11%;
     --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 142.1 76.2% 36.3%;
     --sidebar-primary-foreground: 355.7 100% 97.3%;
