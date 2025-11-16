@@ -50,8 +50,8 @@ export default function LoginPage() {
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: '',
-      password: '',
+      email: 'shubhamgavhane138@gmail.com',
+      password: 'Shubham@138',
     },
   });
 
