@@ -7,7 +7,7 @@ import { AppLayoutClient } from './app-layout-client';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Suryasakshi Database',
+  title: 'Suryasakshi FPC Database',
   description: 'Track sales, purchases, and expenses for your agricultural operations.',
 };
 

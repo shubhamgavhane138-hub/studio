@@ -11,11 +11,11 @@ import {
   DollarSign,
   ShoppingCart,
   Package,
-  Leaf,
   LogOut,
   Loader2,
   ChevronDown,
   MessageCircle,
+  BrainCircuit,
 } from 'lucide-react';
 
 import {
@@ -43,7 +43,8 @@ import {
 } from '@/components/ui/collapsible';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { BrainCircuit } from 'lucide-react';
+import { AppLogo } from './logo';
+
 
 const fpcItems = [
   { href: '/silage-sales', label: 'Silage Sales', icon: Sprout },
@@ -74,10 +75,13 @@ export function AppSidebar() {
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-3 p-2">
-            <Leaf className="h-8 w-8 text-primary" />
-            <h1 className="text-xl font-semibold text-sidebar-foreground">
-              SURYASAKSHI
-            </h1>
+            <AppLogo className="h-10 w-10" />
+            <div className="flex flex-col">
+                <h1 className="text-sm font-semibold text-sidebar-foreground">
+                    Suryasakshi
+                </h1>
+                 <p className="text-xs text-sidebar-foreground/80">FPC Database</p>
+            </div>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -97,10 +101,13 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-3 p-2">
-          <Leaf className="h-8 w-8 text-primary" />
-          <h1 className="text-xl font-semibold text-sidebar-foreground">
-            SURYASAKSHI
-          </h1>
+          <AppLogo className="h-10 w-10" />
+          <div className="flex flex-col">
+            <h1 className="text-sm font-semibold text-sidebar-foreground">
+                Suryasakshi
+            </h1>
+            <p className="text-xs text-sidebar-foreground/80">FPC Database</p>
+          </div>
         </div>
       </SidebarHeader>
       <SidebarContent>
