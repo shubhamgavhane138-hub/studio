@@ -1,15 +1,14 @@
 import { cn } from "@/lib/utils";
-import Image from "next/image";
 
 export function AppLogo({ className }: { className?: string }) {
   return (
-    <Image
-      src="/logo.png"
-      alt="Suryasakshi FPC Logo"
-      width={100}
-      height={100}
-      className={cn(className)}
-      priority
-    />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 100 100"
+      className={cn("h-10 w-10 text-primary", className)}
+      fill="currentColor"
+    >
+      <path d="M50,10C30,10 10,30 10,50c0,13.3 7.2,25.3 18,31.8C29.3,75.4 35,66.1 35,55c0-8.3-6.7-15-15-15c-1.7,0-3.3,0.3-4.8,0.8 C17.3,34.4 25.4,25.7 36,20.8c-0.5,1.6-0.8,3.3-0.8,5c0,8.3 6.7,15 15,15s15-6.7 15-15c0-1.7-0.3-3.3-0.8-5 C74.6,25.7 82.7,34.4 84.8,40.8c-1.5-0.5-3.1-0.8-4.8-0.8c-8.3,0-15,6.7-15,15c0,11.1 5.7,20.4 13,26.8 C82.8,75.3 90,63.3 90,50C90,30 70,10 50,10z M50,90c-22.1,0-40-17.9-40-40c0-11.1,4.5-21.1,11.7-28.3c1.9,15.4,14.7,27.3,30.3,27.3 c14.6,0,26.9-10.8,29.7-25C84,28.1,90,38.3,90,50C90,72.1,72.1,90,50,90z" />
+    </svg>
   );
 }
