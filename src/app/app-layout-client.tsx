@@ -28,6 +28,8 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
   }
   
   if (!user && pathname !== '/login') {
+     // This state is temporary while the redirect is happening.
+     // A loader is appropriate here.
      return (
       <div className="flex h-screen w-screen items-center justify-center">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
