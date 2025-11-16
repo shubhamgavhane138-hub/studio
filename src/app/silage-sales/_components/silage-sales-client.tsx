@@ -11,7 +11,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import type { SilageSale, PaymentStatus } from '@/lib/types';
 import { silageSaleSchema, type SilageSaleFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useStorage, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useStorage, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 
 
 import { PageHeader } from '@/components/page-header';
@@ -156,42 +156,32 @@ export function SilageSalesClient() {
     setDeleteSale(null);
   };
   
-  const handleFileUpload = async (file: File): Promise<string | undefined> => {
+  const handleFileUpload = (file: File, docId: string) => {
       if (!user) return;
       setIsUploading(true);
-      const storageRef = ref(storage, `users/${user.uid}/invoices/${Date.now()}_${file.name}`);
-      try {
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadUrl = await getDownloadURL(snapshot.ref);
-        toast({ title: 'Upload successful', description: 'Invoice PDF has been uploaded.' });
-        return downloadUrl;
-      } catch (error) {
+      const storageRef = ref(storage, `users/${user.uid}/invoices/${docId}_${file.name}`);
+      
+      uploadBytes(storageRef, file).then(snapshot => {
+        getDownloadURL(snapshot.ref).then(downloadUrl => {
+            const docRef = doc(firestore, 'users', user.uid, 'silageSales', docId);
+            updateDocumentNonBlocking(docRef, { invoicePdfUrl: downloadUrl });
+            toast({ title: 'Upload successful', description: 'Invoice PDF has been linked.' });
+        });
+      }).catch(error => {
         console.error("File upload error:", error);
         toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
-        return undefined;
-      } finally {
+      }).finally(() => {
         setIsUploading(false);
-      }
+      });
   };
 
-  const onSubmit = async (values: SilageSaleFormValues) => {
+  const onSubmit = (values: SilageSaleFormValues) => {
     if (!user) return;
-    
-    let pdfUrl = editingSale?.invoicePdfUrl || '';
-
-    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
-        const uploadedUrl = await handleFileUpload(values.invoicePdfFile[0]);
-        if (uploadedUrl) {
-            pdfUrl = uploadedUrl;
-        } else {
-            // Stop submission if upload fails
-            return;
-        }
-    }
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
-    const saleData: SilageSale = {
+    
+    const saleData: Omit<SilageSale, 'invoicePdfUrl'> & { invoicePdfUrl?: string } = {
       id,
       buyerName: values.buyerName,
       buyerContact: values.buyerContact,
@@ -203,8 +193,15 @@ export function SilageSalesClient() {
       paymentStatus: values.paymentStatus,
       paidAmount: values.paidAmount,
       totalAmount: finalTotalAmount,
-      invoicePdfUrl: pdfUrl,
     };
+    
+    if (editingSale?.invoicePdfUrl) {
+        saleData.invoicePdfUrl = editingSale.invoicePdfUrl;
+    }
+    
+    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
+        handleFileUpload(values.invoicePdfFile[0], id);
+    }
     
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
     setDocumentNonBlocking(docRef, saleData, { merge: true });
