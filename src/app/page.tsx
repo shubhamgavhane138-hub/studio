@@ -21,7 +21,7 @@ import { Sprout, Wheat, Tractor, ArrowUp, User, Clock } from 'lucide-react';
 import type { ChartConfig } from '@/components/ui/chart';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
-import type { SilageSale, OtherExpense, MaizePurchase, ActivityLog } from '@/lib/types';
+import type { SilageSale, OtherExpense, MaizePurchase, ActivityLog, SoyabinSale, SoyabinPurchase, Purchase } from '@/lib/types';
 import { subMonths, format, startOfMonth, endOfMonth, getMonth, formatDistanceToNow } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/page-header';
@@ -36,12 +36,12 @@ const silageChartConfig = {
 } satisfies ChartConfig;
 
 const productChartConfig = {
-  silage: {
-    label: 'Silage Sales',
+  revenue: {
+    label: 'Total Revenue',
     color: 'hsl(var(--primary))',
   },
-  maize: {
-    label: 'Maize Purchase',
+  cost: {
+    label: 'Total Cost',
     color: 'hsl(var(--secondary))',
   }
 } satisfies ChartConfig;
@@ -61,9 +61,19 @@ export default function DashboardPage() {
 
   const activityLogQuery = useMemoFirebase(() => (user ? query(collection(firestore, 'users', user.uid, 'activityLog'), orderBy('timestamp', 'desc'), limit(20)) : null), [firestore, user]);
   const { data: activityLog, isLoading: activityLogLoading } = useCollection<ActivityLog>(activityLogQuery);
+  
+  const soyabinSalesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'soyabinSeedSales') : null), [firestore, user]);
+  const { data: soyabinSales, isLoading: soyabinSalesLoading } = useCollection<SoyabinSale>(soyabinSalesQuery);
 
-  const { totalSales, totalWeightSold, salesChange } = useMemo(() => {
-    if (!silageSales) return { totalSales: 0, totalWeightSold: 0, salesChange: 0 };
+  const soyabinPurchasesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'soyabinSeedPurchases') : null), [firestore, user]);
+  const { data: soyabinPurchases, isLoading: soyabinPurchasesLoading } = useCollection<SoyabinPurchase>(soyabinPurchasesQuery);
+
+  const generalPurchasesQuery = useMemoFirebase(() => (user ? collection(firestore, 'users', user.uid, 'purchases') : null), [firestore, user]);
+  const { data: generalPurchases, isLoading: generalPurchasesLoading } = useCollection<Purchase>(generalPurchasesQuery);
+
+
+  const { totalRevenue, totalWeightSold, salesChange } = useMemo(() => {
+    if (!silageSales && !soyabinSales) return { totalRevenue: 0, totalWeightSold: 0, salesChange: 0 };
     const now = new Date();
     const lastMonth = subMonths(now, 1);
     const startOfThisMonth = startOfMonth(now);
@@ -74,7 +84,7 @@ export default function DashboardPage() {
     let lastMonthSales = 0;
     let totalWeight = 0;
     
-    silageSales.forEach(sale => {
+    (silageSales || []).forEach(sale => {
         const saleDate = new Date(sale.date);
         if (saleDate >= startOfThisMonth) {
             currentMonthSales += sale.totalAmount;
@@ -85,14 +95,27 @@ export default function DashboardPage() {
         totalWeight += sale.weight;
     });
 
+    (soyabinSales || []).forEach(sale => {
+        const saleDate = new Date(sale.date);
+        if (saleDate >= startOfThisMonth) {
+            currentMonthSales += sale.totalAmount;
+        }
+        if (saleDate >= startOfLastMonth && saleDate <= endOfLastMonth) {
+            lastMonthSales += sale.totalAmount;
+        }
+    });
+
     const change = lastMonthSales > 0 ? ((currentMonthSales - lastMonthSales) / lastMonthSales) * 100 : currentMonthSales > 0 ? 100 : 0;
+    
+    const totalSilageSales = (silageSales || []).reduce((acc, sale) => acc + sale.totalAmount, 0);
+    const totalSoyabinSales = (soyabinSales || []).reduce((acc, sale) => acc + sale.totalAmount, 0);
 
     return { 
-      totalSales: silageSales.reduce((acc, sale) => acc + sale.totalAmount, 0), 
-      totalWeightSold: totalWeight, 
+      totalRevenue: totalSilageSales + totalSoyabinSales, 
+      totalWeightSold: totalWeight, // Note: This only represents silage weight
       salesChange: change 
     };
-  }, [silageSales]);
+  }, [silageSales, soyabinSales]);
 
   const { totalMaizePurchase, totalMaizeWeight, maizeChange } = useMemo(() => {
     if (!maizePurchases) return { totalMaizePurchase: 0, totalMaizeWeight: 0, maizeChange: 0 };
@@ -125,7 +148,15 @@ export default function DashboardPage() {
   }, [maizePurchases]);
 
   const { totalExpenses, expensesChange } = useMemo(() => {
-    if (!expenses) return { totalExpenses: 0, expensesChange: 0 };
+    const allExpenses = [
+        ...(expenses || []),
+        ...(maizePurchases || []),
+        ...(soyabinPurchases || []),
+        ...(generalPurchases || [])
+    ];
+
+    if (allExpenses.length === 0) return { totalExpenses: 0, expensesChange: 0 };
+
     const now = new Date();
     const lastMonth = subMonths(now, 1);
     const startOfThisMonth = startOfMonth(now);
@@ -135,20 +166,23 @@ export default function DashboardPage() {
     let currentMonthExpenses = 0;
     let lastMonthExpenses = 0;
 
-    expenses.forEach(expense => {
+    allExpenses.forEach(expense => {
         const expenseDate = new Date(expense.date);
+        const amount = 'totalAmount' in expense ? expense.totalAmount : expense.amount;
         if (expenseDate >= startOfThisMonth) {
-            currentMonthExpenses += expense.amount;
+            currentMonthExpenses += amount;
         }
         if (expenseDate >= startOfLastMonth && expenseDate <= endOfLastMonth) {
-            lastMonthExpenses += expense.amount;
+            lastMonthExpenses += amount;
         }
     });
 
     const change = lastMonthExpenses > 0 ? ((currentMonthExpenses - lastMonthExpenses) / lastMonthExpenses) * 100 : currentMonthExpenses > 0 ? 100 : 0;
 
-    return { totalExpenses: expenses.reduce((acc, e) => acc + e.amount, 0), expensesChange: change };
-  }, [expenses]);
+    const totalCost = allExpenses.reduce((acc, e) => acc + ('totalAmount' in e ? e.totalAmount : e.amount), 0);
+
+    return { totalExpenses: totalCost, expensesChange: change };
+  }, [expenses, maizePurchases, soyabinPurchases, generalPurchases]);
 
 
   const silageChartData = useMemo(() => {
@@ -167,12 +201,12 @@ export default function DashboardPage() {
   
   const productChartData = useMemo(() => {
     return [
-      { name: 'Silage Sales', value: totalSales, fill: 'var(--color-silage)' },
-      { name: 'Maize Purchase', value: totalMaizePurchase, fill: 'var(--color-maize)' },
+      { name: 'Total Revenue', value: totalRevenue, fill: 'var(--color-revenue)' },
+      { name: 'Total Cost', value: totalExpenses, fill: 'var(--color-cost)' },
     ].filter(d => d.value > 0);
-  }, [totalSales, totalMaizePurchase]);
+  }, [totalRevenue, totalExpenses]);
 
-  const isLoading = silageSalesLoading || expensesLoading || maizePurchasesLoading || activityLogLoading;
+  const isLoading = silageSalesLoading || expensesLoading || maizePurchasesLoading || activityLogLoading || soyabinSalesLoading || soyabinPurchasesLoading || generalPurchasesLoading;
 
   return (
     <div className="flex flex-col gap-6">
@@ -187,12 +221,12 @@ export default function DashboardPage() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Silage Sales</CardTitle>
+                  <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
                   <Sprout className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalSales)}</div>}
-                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">{totalWeightSold.toLocaleString('en-IN')} kg</p>}
+                  {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalRevenue)}</div>}
+                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">From Silage & Soyabin Sales</p>}
                   {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
                     <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
                       <ArrowUp className="h-4 w-4" />
@@ -224,9 +258,9 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   {isLoading ? <Skeleton className="h-8 w-3/4" /> : <div className="text-2xl font-bold">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalExpenses)}</div>}
-                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">Sum of all recorded expenses</p>}
+                  {isLoading ? <Skeleton className="mt-1 h-4 w-1/2" /> : <p className="text-xs text-muted-foreground">All purchases & expenses</p>}
                   {isLoading ? <Skeleton className="mt-2 h-4 w-3/4" /> : (
-                    <div className="mt-2 flex items-center gap-1 text-xs text-red-600">
+                    <div className="mt-2 flex items-center gap-1 text-red-600">
                       <ArrowUp className="h-4 w-4" />
                       <span>{expensesChange.toFixed(1)}% from last month</span>
                     </div>
@@ -260,7 +294,7 @@ export default function DashboardPage() {
               </Card>
               <Card className="lg:col-span-3">
                 <CardHeader>
-                  <CardTitle>Sales vs Purchases</CardTitle>
+                  <CardTitle>Revenue vs Cost</CardTitle>
                   <CardDescription>Total amount distribution</CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center justify-center">
