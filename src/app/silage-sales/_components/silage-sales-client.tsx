@@ -88,7 +88,7 @@ export function SilageSalesClient() {
   const [editingSale, setEditingSale] = useState<SilageSale | null>(null);
   const [deleteSale, setDeleteSale] = useState<SilageSale | null>(null);
   const [totalAmount, setTotalAmount] = useState(0);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<SilageSaleFormValues>({
     resolver: zodResolver(silageSaleSchema),
@@ -156,27 +156,26 @@ export function SilageSalesClient() {
     setDeleteSale(null);
   };
   
-  const handleFileUpload = (file: File, docId: string) => {
+  const handleFileUpload = async (file: File, docId: string): Promise<void> => {
       if (!user) return;
-      setIsUploading(true);
       const storageRef = ref(storage, `users/${user.uid}/invoices/${docId}_${file.name}`);
       
-      uploadBytes(storageRef, file).then(snapshot => {
-        getDownloadURL(snapshot.ref).then(downloadUrl => {
-            const docRef = doc(firestore, 'users', user.uid, 'silageSales', docId);
-            updateDocumentNonBlocking(docRef, { invoicePdfUrl: downloadUrl });
-            toast({ title: 'Upload successful', description: 'Invoice PDF has been linked.' });
-        });
-      }).catch(error => {
+      try {
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadUrl = await getDownloadURL(snapshot.ref);
+        const docRef = doc(firestore, 'users', user.uid, 'silageSales', docId);
+        await updateDoc(docRef, { invoicePdfUrl: downloadUrl });
+        toast({ title: 'Upload successful', description: 'Invoice PDF has been linked.' });
+      } catch (error) {
         console.error("File upload error:", error);
         toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the invoice PDF.' });
-      }).finally(() => {
-        setIsUploading(false);
-      });
+        throw error; // Re-throw to be caught by onSubmit
+      }
   };
 
-  const onSubmit = (values: SilageSaleFormValues) => {
+  const onSubmit = async (values: SilageSaleFormValues) => {
     if (!user) return;
+    setIsSubmitting(true);
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
@@ -195,12 +194,9 @@ export function SilageSalesClient() {
       totalAmount: finalTotalAmount,
     };
     
-    if (editingSale?.invoicePdfUrl) {
+    // Preserve existing PDF URL if not uploading a new one
+    if (editingSale?.invoicePdfUrl && (!values.invoicePdfFile || values.invoicePdfFile.length === 0)) {
         saleData.invoicePdfUrl = editingSale.invoicePdfUrl;
-    }
-    
-    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
-        handleFileUpload(values.invoicePdfFile[0], id);
     }
     
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
@@ -214,6 +210,16 @@ export function SilageSalesClient() {
       description: `Sale to "${values.buyerName}" has been saved.` 
     });
 
+    // Handle file upload in the background
+    if (values.invoicePdfFile && values.invoicePdfFile.length > 0) {
+        try {
+            await handleFileUpload(values.invoicePdfFile[0], id);
+        } catch (e) {
+            // Error is already toasted in handleFileUpload
+        }
+    }
+
+    setIsSubmitting(false);
     form.reset();
     setIsFormOpen(false);
     setEditingSale(null);
@@ -329,7 +335,7 @@ export function SilageSalesClient() {
 
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
-                <Button type="submit" disabled={isUploading}>{isUploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</> : editingSale ? 'Save Changes' : 'Add Sale'}</Button>
+                <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : editingSale ? 'Save Changes' : 'Add Sale'}</Button>
               </DialogFooter>
             </form>
           </Form>

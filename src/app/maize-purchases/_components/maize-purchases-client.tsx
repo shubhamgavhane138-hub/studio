@@ -5,14 +5,14 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MoreHorizontal, PlusCircle, Download, ArrowLeft, Loader2, FileText, UploadCloud } from 'lucide-react';
 import { format } from 'date-fns';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import Link from 'next/link';
 
 import type { MaizePurchase, PaymentStatus } from '@/lib/types';
 import { maizePurchaseSchema, type MaizePurchaseFormValues } from './form-schema';
 import { useToast } from '@/hooks/use-toast';
-import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking, useStorage, updateDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, addDocumentNonBlocking, useStorage } from '@/firebase';
 
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -88,7 +88,7 @@ export function MaizePurchasesClient() {
   const [editingPurchase, setEditingPurchase] = useState<MaizePurchase | null>(null);
   const [deletePurchase, setDeletePurchase] = useState<MaizePurchase | null>(null);
   const [totalAmount, setTotalAmount] = useState(0);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
 
   const form = useForm<MaizePurchaseFormValues>({
@@ -145,22 +145,20 @@ export function MaizePurchasesClient() {
     setIsFormOpen(true);
   };
   
-   const handleFileUpload = (file: File, docId: string) => {
+   const handleFileUpload = async (file: File, docId: string): Promise<void> => {
       if (!user) return;
-      setIsUploading(true);
       const storageRef = ref(storage, `users/${user.uid}/maize-bills/${docId}_${file.name}`);
-      uploadBytes(storageRef, file).then(snapshot => {
-        getDownloadURL(snapshot.ref).then(downloadUrl => {
-            const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', docId);
-            updateDocumentNonBlocking(docRef, { billPdfUrl: downloadUrl });
-            toast({ title: 'Upload successful', description: 'Bill PDF has been linked.' });
-        });
-      }).catch(error => {
+      try {
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadUrl = await getDownloadURL(snapshot.ref);
+        const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', docId);
+        await updateDoc(docRef, { billPdfUrl: downloadUrl });
+        toast({ title: 'Upload successful', description: 'Bill PDF has been linked.' });
+      } catch (error) {
         console.error("File upload error:", error);
         toast({ variant: 'destructive', title: 'Upload failed', description: 'Could not upload the bill PDF.' });
-      }).finally(() => {
-        setIsUploading(false);
-      });
+        throw error;
+      }
   };
 
   const handleDelete = () => {
@@ -172,8 +170,9 @@ export function MaizePurchasesClient() {
     setDeletePurchase(null);
   };
 
-  const onSubmit = (values: MaizePurchaseFormValues) => {
+  const onSubmit = async (values: MaizePurchaseFormValues) => {
     if (!user) return;
+    setIsSubmitting(true);
     
     const finalTotalAmount = values.weight * values.rate;
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'maizePurchases')).id;
@@ -183,14 +182,10 @@ export function MaizePurchasesClient() {
       totalAmount: finalTotalAmount,
     };
     
-    if (editingPurchase?.billPdfUrl) {
+    if (editingPurchase?.billPdfUrl && (!values.billPdfFile || values.billPdfFile.length === 0)) {
         purchaseData.billPdfUrl = editingPurchase.billPdfUrl;
     }
 
-    if (values.billPdfFile && values.billPdfFile.length > 0) {
-      handleFileUpload(values.billPdfFile[0], id);
-    }
-    
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
     setDocumentNonBlocking(docRef, purchaseData, { merge: true });
 
@@ -201,7 +196,16 @@ export function MaizePurchasesClient() {
       title: editingPurchase ? 'Purchase updated' : 'Purchase added',
       description: `Purchase from "${values.farmerName}" has been saved.`
     });
+    
+    if (values.billPdfFile && values.billPdfFile.length > 0) {
+        try {
+            await handleFileUpload(values.billPdfFile[0], id);
+        } catch(e) {
+            // Error is already toasted
+        }
+    }
 
+    setIsSubmitting(false);
     form.reset();
     setIsFormOpen(false);
     setEditingPurchase(null);
@@ -311,7 +315,7 @@ export function MaizePurchasesClient() {
 
               <DialogFooter className="col-span-2">
                 <DialogClose asChild><Button type="button" variant="secondary">Cancel</Button></DialogClose>
-                <Button type="submit" disabled={isUploading}>{isUploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</> : editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
+                <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : editingPurchase ? 'Save Changes' : 'Add Purchase'}</Button>
               </DialogFooter>
             </form>
           </Form>
