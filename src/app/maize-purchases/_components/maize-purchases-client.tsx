@@ -183,21 +183,17 @@ export function MaizePurchasesClient() {
     const finalTotalAmount = values.weight * values.rate;
     const id = editingPurchase ? editingPurchase.id : doc(collection(firestore, 'users', user.uid, 'maizePurchases')).id;
     
-    const purchaseData: Omit<MaizePurchase, 'billPdfUrl' | 'id'> & { id?: string; billPdfUrl?: string, billPdfFile?: any } = {
+    const purchaseData: Omit<MaizePurchase, 'billPdfUrl' | 'id'> & { id?: string; billPdfUrl?: string } = {
         ...values,
         totalAmount: finalTotalAmount,
     };
-    delete purchaseData.id;
-
-
+    
     if (editingPurchase?.billPdfUrl && (!values.billPdfFile || values.billPdfFile.length === 0)) {
         purchaseData.billPdfUrl = editingPurchase.billPdfUrl;
     }
     
-    const fileToUpload = purchaseData.billPdfFile?.[0];
-    // This is the invalid data, so we remove it.
-    delete purchaseData.billPdfFile;
-    
+    const fileToUpload = values.billPdfFile?.[0];
+
     const docRef = doc(firestore, 'users', user.uid, 'maizePurchases', id);
     setDocumentNonBlocking(docRef, { ...purchaseData, id }, { merge: true });
 
@@ -463,4 +459,5 @@ export function MaizePurchasesClient() {
   );
 }
 
+    
     

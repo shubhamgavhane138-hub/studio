@@ -185,7 +185,7 @@ export function SilageSalesClient() {
     const finalTotalAmount = values.weight * values.rate;
     const id = editingSale ? editingSale.id : doc(collection(firestore, 'users', user.uid, 'silageSales')).id;
     
-    const saleData: Omit<SilageSale, 'invoicePdfUrl' | 'id'> & { id?: string; invoicePdfUrl?: string, invoicePdfFile?: any } = {
+    const saleData: Omit<SilageSale, 'invoicePdfUrl' | 'id'> & { id?: string; invoicePdfUrl?: string } = {
         buyerName: values.buyerName,
         buyerContact: values.buyerContact,
         address: values.address,
@@ -196,16 +196,14 @@ export function SilageSalesClient() {
         paymentStatus: values.paymentStatus,
         paidAmount: values.paidAmount,
         totalAmount: finalTotalAmount,
-        invoicePdfFile: values.invoicePdfFile
     };
     
     if (editingSale?.invoicePdfUrl && (!values.invoicePdfFile || values.invoicePdfFile.length === 0)) {
         saleData.invoicePdfUrl = editingSale.invoicePdfUrl;
     }
     
-    const fileToUpload = saleData.invoicePdfFile?.[0];
-    delete saleData.invoicePdfFile;
-
+    const fileToUpload = values.invoicePdfFile?.[0];
+    
     const docRef = doc(firestore, 'users', user.uid, 'silageSales', id);
     setDocumentNonBlocking(docRef, { ...saleData, id }, { merge: true });
 
@@ -479,4 +477,5 @@ export function SilageSalesClient() {
   );
 }
 
+    
     
